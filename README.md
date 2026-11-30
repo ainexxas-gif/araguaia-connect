@@ -47,8 +47,10 @@ docs/                  modelo de dados, API (funções ca_*) e formato dos fluxo
 - 27/11/2026: migrações 1 a 7 aplicadas na branch **log-inov** do Araguaia MC (`hajteevwnliqykvlsucb`).
   No Supabase a 3 entrou em duas partes (`central_3_rpc` e `central_3b_admin_remover`). Banco sem chamados;
   áreas, filas, assuntos, horários, fluxos e 155 equipes de venda carregados; admin inicial cadastrado.
-- A branch não tem `public.employees` nem `public.sales_team_mappings`: `ca_identificar` só aceita matrícula
-  pré-cadastrada em `solicitantes`, e as equipes foram copiadas da produção.
+- 30/11/2026: `public.employees` copiada da produção para a branch (2.237 linhas, conferida por md5; RLS ligada,
+  só service_role). Com isso `ca_identificar` aceita qualquer matrícula do cadastro com o mesmo e-mail, sem
+  pré-cadastro. A branch não tem `public.sales_team_mappings`; as equipes foram copiadas da produção.
+  A cópia não se atualiza sozinha: funcionário novo na produção precisa ser copiado de novo ou cadastrado no painel.
 - A produção do Araguaia MC não deve ter nada da Central (limpeza em `remover_da_producao_araguaia_mc.sql`, na pasta do projeto).
 - Próximo passo: cadastrar atendentes e consultores pelo painel ou por `ca_admin_salvar`.
 
