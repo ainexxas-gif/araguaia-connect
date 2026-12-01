@@ -160,6 +160,11 @@ function miniaturas(el){
   $$("img[data-img]:not([src])",el).forEach(function(img){
     A.linkArquivo(img.getAttribute("data-img")).then(function(u){img.src=u;}).catch(function(){img.parentNode.classList.add("falhou");});});
 }
+/* Foto abre na própria tela (visor), com setas entre as fotos da conversa. */
+function verFoto(b){
+  var bs=$$("#cvMsgs .anexo-img[data-p]");
+  VisorCA.abrir(bs.map(function(x){return {path:x.getAttribute("data-p"),nome:(x.getAttribute("title")||"").replace(/^Abrir /,"")||"Foto"};}),bs.indexOf(b),A.linkArquivo);
+}
 function abrirAnexo(p){
   var w=window.open("","_blank");
   A.linkArquivo(p).then(function(u){if(w)w.location=u;else location.href=u;}).catch(function(e){if(w)w.close();A.toast(A.traduz(e),"erro");});
@@ -172,7 +177,7 @@ async function enviarArquivos(fs){
     try{
       var anexo=await A.enviarArquivo(d.id,f);
       await A.rpc("ca_enviar_mensagem",{p_chamado:d.id,p_conteudo:i===0&&t?t:null,p_anexo:anexo,p_interna:modo==="nota"});
-      if(i===0&&t&&tx){tx.value="";tx.style.height="auto";A.ls.del("cai.rasc::"+A.eu.email+"::"+d.id);}
+      if(i===0&&t&&tx){tx.value="";tx.style.height="auto";trocaMic();A.ls.del("cai.rasc::"+A.eu.email+"::"+d.id);}
     }catch(e){A.toast(A.traduz(e),"erro");}
   }
   await carregarLista();carregarDet();
@@ -223,7 +228,7 @@ function desenhaConversa(){
       '<button data-m="nota" class="'+(S.modo==="nota"?"sel":"")+'" title="Só atendentes veem">Nota interna</button></div>'+
       '<div class="rapidas">'+rap.map(function(r){return '<button data-a="rapida" data-t="'+esc(r.texto)+'" title="'+esc(r.atalho+" · "+r.texto)+'">'+esc(r.titulo)+'</button>';}).join("")+'</div>'+
       '<div class="linha"><button type="button" class="bt clipe" data-a="clipe" title="Anexar foto ou arquivo" aria-label="Anexar foto ou arquivo">📎</button><input type="file" id="arqMsg" multiple accept="image/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" hidden><textarea id="txMsg" rows="1" placeholder="Escreva a resposta. Digite / para respostas rápidas" enterkeyhint="send" aria-label="Mensagem"></textarea><button class="bt pri" id="btEnviar" data-a="enviar">Enviar</button>'+
-      (window.VozCA&&VozCA.suportado()?'<button type="button" class="bt mic" id="btMic" title="Gravar áudio: segure para gravar e solte para enviar, ou clique para gravar sem segurar" aria-label="Gravar áudio">🎤</button>':"")+'</div>'+
+      (window.VozCA&&VozCA.suportado()?'<button type="button" class="bt mic" id="btMic" title="Gravar áudio: segure para gravar e solte para enviar, ou clique para gravar sem segurar" aria-label="Gravar áudio">'+VozCA.icone("mic",22)+'</button>':"")+'</div>'+
       '<div class="ajuda" id="dicaEnter">Enter envia · Shift+Enter pula linha</div></div>';
     if(!dono)rodape=rodape.replace('<div class="cv-comp">','<div class="cv-comp"><div class="ajuda">Em atendimento com <b>'+esc(d.atendente?d.atendente.nome:"")+'</b>. Como supervisor, sua resposta aparece para o consultor com o seu nome.</div>');
   }else if(d.status==="na_fila"){
@@ -246,13 +251,13 @@ function desenhaConversa(){
   if(arq)arq.addEventListener("change",function(){var fs=Array.prototype.slice.call(arq.files||[]);arq.value="";enviarArquivos(fs);});
   if(tx){
     tx.addEventListener("paste",function(e){var fs=arquivosColados(e.clipboardData);if(!fs.length)return;e.preventDefault();enviarArquivos(fs);});
-    var chave="cai.rasc::"+A.eu.email+"::"+d.id,r=A.ls.get(chave);if(r)tx.value=r;
+    var chave="cai.rasc::"+A.eu.email+"::"+d.id,r=A.ls.get(chave);if(r)tx.value=r;trocaMic();
     var toque=window.matchMedia&&matchMedia("(pointer:coarse)").matches;
     if(toque)$("#dicaEnter").textContent="Toque em Enviar para mandar";
     tx.addEventListener("keydown",function(e){
       if(e.key==="Enter"&&!e.shiftKey&&!e.ctrlKey&&!toque){e.preventDefault();enviar();}
       if(e.key==="Tab"&&/^\/\S*$/.test(tx.value)){var m=atalho(tx.value);if(m){e.preventDefault();tx.value=m.texto;tx.dispatchEvent(new Event("input"));}}});
-    tx.addEventListener("input",function(){A.ls.set(chave,tx.value);tx.style.height="auto";tx.style.height=Math.min(160,tx.scrollHeight)+"px";
+    tx.addEventListener("input",function(){A.ls.set(chave,tx.value);trocaMic();tx.style.height="auto";tx.style.height=Math.min(160,tx.scrollHeight)+"px";
       var m=/^\/\S*$/.test(tx.value)?atalho(tx.value):null;$("#dicaEnter").textContent=m?"Tab insere “"+m.titulo+"”":(toque?"Toque em Enviar para mandar":"Enter envia · Shift+Enter pula linha");});
     $("#cvModos").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;S.modo=b.getAttribute("data-m");
       $$("#cvModos button").forEach(function(x){x.classList.toggle("sel",x===b);});
@@ -274,7 +279,7 @@ function atualizaMsgs(){
 }
 function cliqueConversa(e){
   var b=e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a");
-  if(a==="anexo"){abrirAnexo(b.getAttribute("data-p"));return;}
+  if(a==="anexo"){if(b.classList.contains("anexo-img")&&window.VisorCA)verFoto(b);else abrirAnexo(b.getAttribute("data-p"));return;}
   if(a==="clipe"){$("#arqMsg").click();return;}
   if(a==="voltar"){$("#cons").classList.remove("verCv","verInf");S.sel=null;S.det=null;A.subHash("");desenhaLista();}
   else if(a==="info")$("#cons").classList.toggle("verInf");
@@ -306,14 +311,16 @@ function cliqueInfo(e){var b=e.target.closest("[data-a]");if(!b)return;
 /* ---------- ações ---------- */
 async function depoisDeAgir(fechar){await carregarLista();if(fechar){S.sel=null;S.det=null;$("#cv").innerHTML='<div class="vazio" style="margin:auto">'+fechar+'</div>';$("#inf").innerHTML="";$("#cons").classList.remove("verCv","verInf");A.subHash("");}else await carregarDet(true);}
 async function assumir(){try{await A.acao("ca_assumir",{p_chamado:S.sel},"Chamado assumido. Ele está com você.");}catch(e){carregarLista();return;}S.filtro="meus";depoisDeAgir();}
+/* Igual ao WhatsApp: caixa vazia mostra o microfone; com texto, o botão de enviar. */
+function trocaMic(){var tx=$("#txMsg"),mic=$("#btMic"),bt=$("#btEnviar");if(!tx||!mic||!bt)return;var v=!tx.value.trim();mic.hidden=!v;bt.hidden=v;}
 async function enviar(){
   var tx=$("#txMsg"),t=tx.value.trim();if(!t)return;var d=S.det,modo=S.modo;
-  tx.value="";tx.style.height="auto";A.ls.del("cai.rasc::"+A.eu.email+"::"+d.id);
+  tx.value="";tx.style.height="auto";trocaMic();A.ls.del("cai.rasc::"+A.eu.email+"::"+d.id);
   d.mensagens.push({id:0,autor:"atendente",atendente:A.eu.nome,conteudo:t,interna:modo==="nota",criada_em:new Date().toISOString()});atualizaMsgs();
   try{
     if(modo==="pedir"){await A.rpc("ca_aguardar_solicitante",{p_chamado:d.id,p_mensagem:t});S.modo="resposta";}
     else await A.rpc("ca_enviar_mensagem",{p_chamado:d.id,p_conteudo:t,p_interna:modo==="nota"});
-  }catch(e){A.toast(A.traduz(e),"erro");tx.value=t;}
+  }catch(e){A.toast(A.traduz(e),"erro");tx.value=t;trocaMic();}
   await carregarLista();carregarDet(modo==="pedir");
 }
 function repassar(){

@@ -418,6 +418,12 @@
       api.linkArquivo(img.getAttribute("data-img")).then(function (u) { img.src = u; }).catch(function () { img.closest(".anexo-img").classList.add("falhou"); });
     });
   }
+  /* Foto abre na própria tela (visor), com setas entre as fotos da conversa. */
+  function verFoto(btn) {
+    var bs = Array.prototype.slice.call($("timeline").querySelectorAll(".anexo-img[data-anexo]"));
+    var fotos = bs.map(function (b) { return { path: b.getAttribute("data-anexo"), nome: (b.getAttribute("aria-label") || "").replace(/^Abrir foto /, "") || "Foto" }; });
+    VisorCA.abrir(fotos, bs.indexOf(btn), function (p) { return api.linkArquivo(p); });
+  }
   function abrirAnexo(path) {
     var w = window.open("", "_blank");
     api.linkArquivo(path).then(function (u) { if (w) w.location = u; else location.href = u; }).catch(function (e) { if (w) w.close(); falha(e); });
@@ -502,8 +508,8 @@
       h = '<div class="comp-linha"><button type="button" class="btn-clipe" id="btn-clipe" aria-label="Anexar foto ou arquivo" title="Anexar foto ou arquivo">📎</button>' +
         '<input type="file" id="in-arq" multiple accept="' + ACEITA + '" hidden><textarea id="in-msg" rows="1" maxlength="2000" placeholder="Mensagem ou cole um print" enterkeyhint="send" aria-label="Mensagem"></textarea>' +
         '<button type="button" class="btn-enviar" id="btn-enviar" aria-label="Enviar">➤</button>' +
-        (VOZ ? '<button type="button" class="btn-enviar btn-mic" id="btn-mic" aria-label="Gravar áudio (segure para gravar)" title="Segure para gravar · toque para gravar sem segurar">🎤</button>' : "") + "</div>" +
-        '<div class="comp-dica">' + (ehCelular() ? (VOZ ? "Segure 🎤 para gravar áudio · toque em ➤ para enviar texto" : "Toque em ➤ para enviar") : "Enter envia · Shift+Enter pula linha" + (VOZ ? " · 🎤 grava áudio" : "")) +
+        (VOZ ? '<button type="button" class="btn-enviar btn-mic" id="btn-mic" aria-label="Gravar áudio (segure para gravar)" title="Segure para gravar · toque para gravar sem segurar">' + VozCA.icone("mic", 24) + '</button>' : "") + "</div>" +
+        '<div class="comp-dica">' + (ehCelular() ? (VOZ ? "Segure o microfone para gravar áudio · toque em ➤ para enviar texto" : "Toque em ➤ para enviar") : "Enter envia · Shift+Enter pula linha" + (VOZ ? " · microfone grava áudio" : "")) +
         (REAL ? "" : ' · Prévia: <button type="button" class="link" data-sim="aguardar">atendente pede informação</button> <button type="button" class="link" data-sim="encerrar">atendente encerra</button>') + "</div>";
     } else if (modo === "avaliar") {
       h = '<div class="avaliar"><div class="av-tit">Como foi este atendimento? Dê uma nota de 1 a 10</div><div class="notas" role="radiogroup" aria-label="Nota de 1 a 10">' +
@@ -608,7 +614,9 @@
   if (window.VozCA) VozCA.ligarTocadores($("timeline"), function (p) { return api.linkArquivo(p); }, function (t) { toast(t, "erro"); });
   $("timeline").addEventListener("click", function (e) {
     var c = e.target.closest("[data-corrigir]"); if (c) { corrigir(c.getAttribute("data-corrigir")); return; }
-    var a = e.target.closest("[data-anexo]"); if (a) abrirAnexo(a.getAttribute("data-anexo"));
+    var a = e.target.closest("[data-anexo]"); if (!a) return;
+    if (a.classList.contains("anexo-img") && window.VisorCA) { verFoto(a); return; }
+    abrirAnexo(a.getAttribute("data-anexo"));
   });
   $("compositor").addEventListener("change", function (e) {
     if (e.target.id === "in-arq") { var fs = Array.prototype.slice.call(e.target.files || []); e.target.value = ""; enviarArquivos(fs); }

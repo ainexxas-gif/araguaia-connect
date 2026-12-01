@@ -166,6 +166,16 @@ async function auditoria(page, rotulo) {
     });
     await page.waitForFunction(n => document.querySelectorAll('.msg.eu .anexo-img').length > n, nImg, { timeout: 8000 }).catch(() => {});
     check(`${W} colar print envia a imagem`, (await page.$$eval('.msg.eu .anexo-img', l => l.length)) > nImg);
+    // Foto abre no visor da própria tela, sem nova aba; Esc fecha e continua na conversa
+    const hashAntes = await page.evaluate(() => location.hash), abas = ctx.pages().length;
+    await page.click('.msg.eu .anexo-img >> nth=-1');
+    await page.waitForSelector('.visor .visor-palco img[src]', { timeout: 5000 }).catch(() => {});
+    await shot('10f_visor');
+    check(`${W} foto abre no visor, sem nova aba`, !!(await page.$('.visor img[src]')) && ctx.pages().length === abas);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    check(`${W} Esc fecha o visor e fica na conversa`, !(await page.$('.visor')) && (await page.evaluate(() => location.hash)) === hashAntes);
+    check(`${W} microfone desenhado (svg)`, !!(await page.$('#btn-mic svg')));
     await auditoria(page, `${W} áudio`);
     await page.click('[data-sim=aguardar]');
     await page.waitForSelector('.fila-info.voce');
