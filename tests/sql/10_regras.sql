@@ -105,6 +105,12 @@ begin
   r := r || '8d ' || case when n >= 3 then 'ok' else 'FALHOU '||n end || '; ';
   begin perform public.ca_enviar_mensagem(cid, 'x', 'texto', null, true); r := r || '8e FALHOU; '; exception when insufficient_privilege then r := r || '8e ok; '; end;
   perform public.ca_enviar_mensagem(cid, 'Obrigado');
+  -- 8g. Áudio (migração 10): tipo 'audio', duração volta no ca_chamado; duração absurda é recusada
+  perform public.ca_enviar_mensagem(cid, null, 'texto', jsonb_build_object('path', cid::text || '/a1-audio.webm', 'nome', 'Áudio', 'mime', 'audio/webm', 'segundos', 12));
+  j := public.ca_chamado(cid);
+  r := r || '8g ' || case when (select x->>'tipo' = 'audio' and (x->>'segundos')::int = 12 from jsonb_array_elements(j->'mensagens') x where x->>'anexo_mime' = 'audio/webm') then 'ok' else 'FALHOU' end || '; ';
+  begin perform public.ca_enviar_mensagem(cid, null, 'texto', jsonb_build_object('path', cid::text || '/a2-audio.m4a', 'nome', 'Áudio', 'mime', 'audio/mp4', 'segundos', 5000));
+    r := r || '8h FALHOU; '; exception when check_violation then r := r || '8h ok; '; end;
   begin perform public.ca_avaliar(cid, 5::smallint); r := r || '8f FALHOU; '; exception when check_violation then r := r || '8f ok; '; end;
 
   -- 9. Transferência para outra fila (motivo obrigatório); Beto online recebe

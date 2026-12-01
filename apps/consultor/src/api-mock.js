@@ -230,7 +230,7 @@
       if (!t && !anexo) throw erro("Mensagem vazia.", "23514");
       if (c.status === "aguardando_solicitante") c.status = "em_atendimento";
       var m = msg(c, "solicitante", t || null);
-      if (anexo) { m.anexo_path = anexo.path; m.anexo_nome = anexo.nome; m.anexo_mime = anexo.mime; m.tipo = /^image\//.test(anexo.mime) ? "imagem" : "arquivo"; }
+      if (anexo) { m.anexo_path = anexo.path; m.anexo_nome = anexo.nome; m.anexo_mime = anexo.mime; m.tipo = /^image\//.test(anexo.mime) ? "imagem" : /^audio\//.test(anexo.mime) ? "audio" : "arquivo"; if (m.tipo === "audio") m.segundos = anexo.segundos || null; }
       if (c.status === "em_atendimento") c._ev.push({ em: emSeg(1), tipo: "lida" }, { em: emSeg(1.5), tipo: "digitando", ate: emSeg(4) }, { em: emSeg(4), tipo: "resposta" });
       gravar();
       return { id: m.id, autor: m.autor, criada_em: m.criada_em };

@@ -30,18 +30,19 @@ async function auditoria(page, rotulo) {
 }
 
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   const cfgs = [
     { nome: '390', ctx: { ...devices['iPhone 13'], locale: 'pt-BR' } },
     { nome: '1280', ctx: { viewport: { width: 1280, height: 800 }, locale: 'pt-BR' } }
   ];
   for (const cfg of cfgs) {
     const ctx = await b.newContext(cfg.ctx);
+    await ctx.grantPermissions(['microphone']);
     const page = await ctx.newPage();
     const erros = [], externos = [];
     page.on('pageerror', e => erros.push(e.message));
     page.on('console', m => { if (m.type() === 'error') erros.push(m.text()); });
-    page.on('request', r => { if (!r.url().startsWith(URL) && !r.url().startsWith('data:')) externos.push(r.url()); });
+    page.on('request', r => { if (!r.url().startsWith(URL) && !r.url().startsWith('data:') && !r.url().startsWith('blob:' + URL.replace(/\/$/, ''))) externos.push(r.url()); });
     const W = cfg.nome, shot = n => page.screenshot({ path: `${SHOTS}${n}_${W}.png` });
     await page.goto(URL);
     await page.evaluate(() => { try { localStorage.clear(); } catch (e) {} });
@@ -122,6 +123,50 @@ async function auditoria(page, rotulo) {
     check(`${W} indicador digitando apareceu`, await page.evaluate(() => window.__viuDigit));
     await shot('10_conversa');
     await auditoria(page, `${W} conversa`);
+    // Áudio: microfone aparece com a caixa vazia; segurar grava e solta envia; toque trava; deslizar cancela
+    check(`${W} microfone no lugar do ➤ com a caixa vazia`, await page.isVisible('#btn-mic') && !(await page.isVisible('#btn-enviar')));
+    const mic = await page.$('#btn-mic'), bx = await mic.boundingBox(), cx = bx.x + bx.width / 2, cy = bx.y + bx.height / 2;
+    const nVoz = () => page.$$eval('.msg.eu .voz', l => l.length);
+    await page.mouse.move(cx, cy); await page.mouse.down();
+    await page.waitForSelector('.voz-barra .voz-ponto');
+    await page.waitForTimeout(1600);
+    await shot('10c_gravando');
+    check(`${W} cronômetro da gravação anda`, /0:0[1-2]/.test(await page.textContent('.voz-tempo')));
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelectorAll('.msg.eu .voz').length === 1, null, { timeout: 8000 });
+    check(`${W} segurar e soltar envia o áudio`, true);
+    check(`${W} duração do áudio na bolha`, /0:0[1-2]/.test(await page.textContent('.msg.eu .voz .voz-dur')));
+    check(`${W} microfone liberado depois de gravar`, await page.evaluate(() => !document.querySelector('.voz-barra')));
+    await page.mouse.click(cx, cy);
+    await page.waitForSelector('.voz-travada .voz-enviar');
+    await page.waitForTimeout(1200);
+    await shot('10d_travado');
+    await page.click('.voz-barra .voz-enviar');
+    await page.waitForFunction(() => document.querySelectorAll('.msg.eu .voz').length === 2, null, { timeout: 8000 });
+    check(`${W} toque trava a gravação e ➤ envia`, true);
+    await page.mouse.move(cx, cy); await page.mouse.down();
+    await page.waitForSelector('.voz-barra .voz-ponto'); await page.waitForTimeout(600);
+    await page.mouse.move(cx - 140, cy, { steps: 6 }); await page.mouse.up();
+    await page.waitForTimeout(800);
+    check(`${W} deslizar para a esquerda cancela`, (await nVoz()) === 2 && !(await page.$('.voz-barra')));
+    await page.click('.msg.eu .voz >> nth=0 >> .voz-play');
+    await page.waitForFunction(() => document.querySelector('.voz.tocando .voz-trilha i.ok'), null, { timeout: 6000 }).catch(() => {});
+    check(`${W} áudio toca na bolha`, !!(await page.$('.voz .voz-trilha i.ok')));
+    await page.click('.msg.eu .voz >> nth=0 >> .voz-vel');
+    check(`${W} velocidade 1,5×`, (await page.textContent('.msg.eu .voz >> nth=0 >> .voz-vel')) === '1,5×');
+    await shot('10e_audio');
+    // Colar print: imagem da área de transferência vira anexo com nome print-...
+    const nImg = await page.$$eval('.msg.eu .anexo-img', l => l.length);
+    await page.evaluate(() => {
+      const c = document.createElement('canvas'); c.width = 40; c.height = 30; c.getContext('2d').fillRect(0, 0, 40, 30);
+      const bin = atob(c.toDataURL('image/png').split(',')[1]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      const dt = new DataTransfer(); dt.items.add(new File([u], 'image.png', { type: 'image/png' }));
+      const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+      document.querySelector('#in-msg').dispatchEvent(ev);
+    });
+    await page.waitForFunction(n => document.querySelectorAll('.msg.eu .anexo-img').length > n, nImg, { timeout: 8000 }).catch(() => {});
+    check(`${W} colar print envia a imagem`, (await page.$$eval('.msg.eu .anexo-img', l => l.length)) > nImg);
+    await auditoria(page, `${W} áudio`);
     await page.click('[data-sim=aguardar]');
     await page.waitForSelector('.fila-info.voce');
     check(`${W} status Aguardando você`, (await page.textContent('#conv-status')).includes('Aguardando você'));
@@ -135,7 +180,7 @@ async function auditoria(page, rotulo) {
     await page.click('#btn-avaliar');
     await page.waitForSelector('.avaliado');
     await shot('12_encerrado');
-    check(`${W} avaliação registrada`, (await page.textContent('.avaliado')).includes('4 de 5'));
+    check(`${W} avaliação registrada`, (await page.textContent('.avaliado')).includes('4 de 10'));
     await page.click('#btn-tema').catch(() => {});
     if (W === '390') await page.click('#conv-voltar'); else await page.evaluate(() => { location.hash = '#/'; });
     await page.waitForSelector('.item-conv');

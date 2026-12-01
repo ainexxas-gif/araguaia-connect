@@ -91,7 +91,7 @@ def montar(previa):
     png = base64.b64encode(open(os.path.join(SRC, "favicon32.png"), "rb").read()).decode()
     favicon = '<link rel="icon" type="image/svg+xml" href="%s">\n<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,%s">' % (svg_data_uri(icone), png)
     csp = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: %s; "
-           "connect-src 'self' %s; base-uri 'none'; form-action 'none'; object-src 'none'" % (SUPABASE_URL, SUPABASE_URL))
+           "media-src 'self' blob: %s; connect-src 'self' %s; base-uri 'none'; form-action 'none'; object-src 'none'" % (SUPABASE_URL, SUPABASE_URL, SUPABASE_URL))
     html = ler(os.path.join(SITE, "index.html"))
     mock = '<script src="mock_seed.js?v=%s"></script>\n<script src="mock.js?v=%s"></script>' % (versao, versao) if previa else ""
     for k, v in (("__FAVICON__", favicon), ("__LOGO__", logo), ("__ICONE_SOLTO__", sem_fundo(icone).replace("<svg ", '<svg class="ic" aria-hidden="true" ', 1)),
@@ -108,6 +108,10 @@ def montar(previa):
         "/* gerado por montar.py — não editar */\nwindow.CFG=%s;\n" % json.dumps(cfg, ensure_ascii=False))
     for f in JS[1:]:
         shutil.copy(os.path.join(SITE, f), destino)
+    voz = os.path.normpath(os.path.join(RAIZ, "..", "..", "compartilhado", "voz.js"))   # mensagens de voz: mesma fonte do app do consultor
+    if not os.path.exists(voz):
+        falha("compartilhado/voz.js não encontrado em %s" % voz)
+    shutil.copy(voz, destino)
     if previa:
         shutil.copy(os.path.join(SITE, "mock.js"), destino)
         open(os.path.join(destino, "mock_seed.js"), "w", encoding="utf-8").write(

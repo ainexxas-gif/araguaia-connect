@@ -136,7 +136,8 @@ function htmlEvento(e){
   return '<div class="msg sis">'+A.hora(e.criado_em)+' · <b>'+esc(t)+'</b>'+(det?" · "+esc(det):"")+esc(mot)+'</div>';
 }
 function htmlAnexo(m){
-  if(!m.anexo_path)return "";var nome=m.anexo_nome||"anexo";
+  if(!m.anexo_path)return "";
+  if(window.VozCA&&VozCA.ehAudio(m))return VozCA.html(m);var nome=m.anexo_nome||"anexo";
   if(/^image\//.test(m.anexo_mime||"")&&!/hei[cf]/.test(m.anexo_mime||""))
     return '<button type="button" class="anexo-img" data-a="anexo" data-p="'+esc(m.anexo_path)+'" title="Abrir '+esc(nome)+'"><img alt="'+esc(nome)+'" data-img="'+esc(m.anexo_path)+'"></button>';
   var ext=(nome.split(".").pop()||"").toUpperCase().slice(0,4);
@@ -161,6 +162,26 @@ async function enviarArquivos(fs){
       if(i===0&&t&&tx){tx.value="";tx.style.height="auto";A.ls.del("cai.rasc::"+A.eu.email+"::"+d.id);}
     }catch(e){A.toast(A.traduz(e),"erro");}
   }
+  await carregarLista();carregarDet();
+}
+/* Print/imagem colado (Ctrl+V) vira anexo; nome "image.png" do navegador vira print-AAAAMMDDhhmmss.png */
+function arquivosColados(dt){
+  var fs=[];if(!dt)return fs;
+  Array.prototype.forEach.call(dt.items||[],function(it){if(it.kind==="file"){var f=it.getAsFile();if(f)fs.push(f);}});
+  if(!fs.length)fs=Array.prototype.slice.call(dt.files||[]);
+  return fs.map(function(f,i){
+    if(!/^image\//.test(f.type)||(f.name&&!/^image\.\w+$/i.test(f.name)))return f;
+    var nome="print-"+new Date().toISOString().slice(0,19).replace(/[-:T]/g,"")+(i?"-"+(i+1):"")+"."+((f.type.split("/")[1]||"png").replace("jpeg","jpg"));
+    try{return new File([f],nome,{type:f.type});}catch(er){return f;}
+  });
+}
+async function enviarAudio(arq,seg){
+  var d=S.det;if(!d)return;var nota=S.modo==="nota";
+  d.mensagens.push({id:0,autor:"atendente",atendente:A.eu.nome,conteudo:"🎤 Áudio de "+VozCA.mmss(seg)+" (enviando…)",interna:nota,criada_em:new Date().toISOString()});atualizaMsgs();
+  try{
+    var anexo=await A.enviarArquivo(d.id,arq);anexo.nome="Áudio";anexo.segundos=seg;
+    await A.rpc("ca_enviar_mensagem",{p_chamado:d.id,p_conteudo:null,p_anexo:anexo,p_interna:nota});
+  }catch(e){A.toast(A.traduz(e),"erro");}
   await carregarLista();carregarDet();
 }
 function htmlMsg(m){
@@ -188,7 +209,8 @@ function desenhaConversa(){
       (dono?'<button data-m="pedir" class="'+(S.modo==="pedir"?"sel":"")+'" title="Envia a pergunta e marca o chamado como aguardando o consultor">Pedir informação</button>':"")+
       '<button data-m="nota" class="'+(S.modo==="nota"?"sel":"")+'" title="Só atendentes veem">Nota interna</button></div>'+
       '<div class="rapidas">'+rap.map(function(r){return '<button data-a="rapida" data-t="'+esc(r.texto)+'" title="'+esc(r.atalho+" · "+r.texto)+'">'+esc(r.titulo)+'</button>';}).join("")+'</div>'+
-      '<div class="linha"><button type="button" class="bt clipe" data-a="clipe" title="Anexar foto ou arquivo" aria-label="Anexar foto ou arquivo">📎</button><input type="file" id="arqMsg" multiple accept="image/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" hidden><textarea id="txMsg" rows="1" placeholder="Escreva a resposta. Digite / para respostas rápidas" enterkeyhint="send" aria-label="Mensagem"></textarea><button class="bt pri" id="btEnviar" data-a="enviar">Enviar</button></div>'+
+      '<div class="linha"><button type="button" class="bt clipe" data-a="clipe" title="Anexar foto ou arquivo" aria-label="Anexar foto ou arquivo">📎</button><input type="file" id="arqMsg" multiple accept="image/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt" hidden><textarea id="txMsg" rows="1" placeholder="Escreva a resposta. Digite / para respostas rápidas" enterkeyhint="send" aria-label="Mensagem"></textarea><button class="bt pri" id="btEnviar" data-a="enviar">Enviar</button>'+
+      (window.VozCA&&VozCA.suportado()?'<button type="button" class="bt mic" id="btMic" title="Gravar áudio: segure para gravar e solte para enviar, ou clique para gravar sem segurar" aria-label="Gravar áudio">🎤</button>':"")+'</div>'+
       '<div class="ajuda" id="dicaEnter">Enter envia · Shift+Enter pula linha</div></div>';
     if(!dono)rodape=rodape.replace('<div class="cv-comp">','<div class="cv-comp"><div class="ajuda">Em atendimento com <b>'+esc(d.atendente?d.atendente.nome:"")+'</b>. Como supervisor, sua resposta aparece para o consultor com o seu nome.</div>');
   }else if(d.status==="na_fila"){
@@ -206,9 +228,11 @@ function desenhaConversa(){
     '<div class="cv-acoes">'+acoes+'<button class="bt btInf" data-a="info">Detalhes</button></div></div>'+
     '<div class="cv-msgs" id="cvMsgs"></div>'+rodape;
   S.assin="";atualizaMsgs();
-  var tx=$("#txMsg"),arq=$("#arqMsg");
+  var tx=$("#txMsg"),arq=$("#arqMsg"),mic=$("#btMic");
+  if(mic)VozCA.ligarBotao(mic,{linha:mic.parentNode,enviar:enviarAudio,erro:function(t){A.toast(t,"erro");}});
   if(arq)arq.addEventListener("change",function(){var fs=Array.prototype.slice.call(arq.files||[]);arq.value="";enviarArquivos(fs);});
   if(tx){
+    tx.addEventListener("paste",function(e){var fs=arquivosColados(e.clipboardData);if(!fs.length)return;e.preventDefault();enviarArquivos(fs);});
     var chave="cai.rasc::"+A.eu.email+"::"+d.id,r=A.ls.get(chave);if(r)tx.value=r;
     var toque=window.matchMedia&&matchMedia("(pointer:coarse)").matches;
     if(toque)$("#dicaEnter").textContent="Toque em Enviar para mandar";
@@ -233,6 +257,7 @@ function atualizaMsgs(){
   var ult="",h=htmlColeta(d);
   it.forEach(function(x){var dia=A.data(x.em);if(dia!==ult){ult=dia;h+='<div class="msg sis dia"><b>'+(A.ehHoje(x.em)?"Hoje":dia)+'</b></div>';}h+=x.e?htmlEvento(x.e):htmlMsg(x.m);});
   el.innerHTML=h;if(noFim)el.scrollTop=el.scrollHeight;miniaturas(el);
+  if(window.VozCA){VozCA.ligarTocadores(el,A.linkArquivo,function(t){A.toast(t,"erro");});VozCA.prepararLinks(el,A.linkArquivo);}
 }
 function cliqueConversa(e){
   var b=e.target.closest("[data-a]");if(!b)return;var a=b.getAttribute("data-a");

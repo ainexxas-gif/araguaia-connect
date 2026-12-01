@@ -253,7 +253,7 @@ var API={
     throw erro("23514","Visão desconhecida: "+p.p_visao);},
   ca_chamado:function(p){var c=chamado(p.p_chamado);garantirMensagens(c);
     var j=chamadoJson(c);
-    j.mensagens=DB.mensagens.filter(function(m){return m.chamado_id===c.id;}).sort(function(a,b){return a.id-b.id;}).map(function(m){return {id:m.id,autor:m.autor,atendente:nomeAt(m.atendente_id),conteudo:m.conteudo,tipo:m.tipo,anexo_path:m.anexo_path,anexo_nome:m.anexo_nome,anexo_mime:m.anexo_mime,interna:m.interna,criada_em:m.criada_em,lida_em:m.lida_em};});
+    j.mensagens=DB.mensagens.filter(function(m){return m.chamado_id===c.id;}).sort(function(a,b){return a.id-b.id;}).map(function(m){return {id:m.id,autor:m.autor,atendente:nomeAt(m.atendente_id),conteudo:m.conteudo,tipo:m.tipo,anexo_path:m.anexo_path,anexo_nome:m.anexo_nome,anexo_mime:m.anexo_mime,segundos:m.segundos||null,interna:m.interna,criada_em:m.criada_em,lida_em:m.lida_em};});
     j.eventos=DB.eventos.filter(function(e){return e.chamado_id===c.id;}).sort(function(a,b){return Date.parse(a.criado_em)-Date.parse(b.criado_em);}).map(function(e){
       var fn=function(id){var f=DB.filas.find(function(x){return x.id===id;});return f?f.nome:null;};
       return {tipo:e.tipo,motivo:e.motivo,criado_em:e.criado_em,por_email:e.por_email,de_fila:fn(e.de_fila_id),para_fila:fn(e.para_fila_id),de_atendente:nomeAt(e.de_atendente_id),para_atendente:nomeAt(e.para_atendente_id)};});
@@ -265,7 +265,7 @@ var API={
     if(!txt(p.p_conteudo)&&!p.p_anexo)throw erro("23514","Mensagem vazia.");
     if(!p.p_interna){if(c.status==="na_fila"){c.atendente_id=a.id;c.status="em_atendimento";c.assumido_em=c.assumido_em||iso(Date.now());evento(c,"assumido",null,null,null,null,a.id);}
       else if(c.atendente_id!==a.id&&a.papel==="atendente")throw erro("42501","Este chamado está com outro atendente.");}
-    var an=p.p_anexo||{};var m=msg(c,"atendente",txt(p.p_conteudo)||null,{atendente_id:a.id,interna:!!p.p_interna,anexo_path:an.path,anexo_nome:an.nome,anexo_mime:an.mime,tipo:an.path?(/^image\//.test(an.mime||"")?"imagem":"arquivo"):"texto"});
+    var an=p.p_anexo||{};var m=msg(c,"atendente",txt(p.p_conteudo)||null,{atendente_id:a.id,interna:!!p.p_interna,anexo_path:an.path,anexo_nome:an.nome,anexo_mime:an.mime,tipo:an.path?(/^image\//.test(an.mime||"")?"imagem":/^audio\//.test(an.mime||"")?"audio":"arquivo"):"texto"});if(an.segundos&&/^audio\//.test(an.mime||""))m.segundos=an.segundos;
     if(!p.p_interna)simularResposta(c);
     return {id:m.id,autor:"atendente",criada_em:m.criada_em};},
   ca_marcar_lidas:function(p){var c=chamado(p.p_chamado),n=0;DB.mensagens.forEach(function(m){if(m.chamado_id===c.id&&!m.lida_em&&m.autor==="solicitante"){m.lida_em=iso(Date.now());n++;}});return n;},

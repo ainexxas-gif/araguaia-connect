@@ -26,6 +26,7 @@ if URL and not re.fullmatch(r"https://[a-z0-9]+\.supabase\.co", URL):
 
 PERMITIDOS = [URL] if URL else []
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:" + ((' ' + URL) if URL else '') + "; "
+       "media-src 'self' blob:" + ((' ' + URL) if URL else '') + "; "
        f"connect-src 'self'{(' ' + URL + ' ' + URL.replace('https://', 'wss://')) if URL else ''}; manifest-src 'self'; worker-src 'self'; "
        "base-uri 'none'; form-action 'none'; object-src 'none'")
 
@@ -44,6 +45,11 @@ for f in SRC.iterdir():
         t = f.read_text(encoding="utf-8")
         for k, v in SUBS.items(): t = t.replace(k, v)
         (PUB / f.name).write_text(t, encoding="utf-8")
+
+# Mensagens de voz: fonte única em compartilhado/voz.js (o mesmo arquivo vai para o painel)
+VOZ = RAIZ.parent.parent / "compartilhado" / "voz.js"
+if VOZ.exists(): shutil.copy(VOZ, PUB / "voz.js")
+else: falha(f"compartilhado/voz.js não encontrado em {VOZ}")
 
 # Fluxos da prévia lidos da migração de carga (fonte única das perguntas)
 carga = sorted(MIGRACOES.glob("*carga_inicial*.sql"))
