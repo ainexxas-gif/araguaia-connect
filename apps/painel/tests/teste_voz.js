@@ -42,7 +42,7 @@ function check(nome, cond) { if (cond) ok++; else falhas.push(nome); console.log
   check('áudio toca', !!(await page.$('#cvMsgs .voz .voz-trilha i.ok')));
   const nImg = await page.$$eval('#cvMsgs .anexo-img', l => l.length);
   await page.evaluate(() => {
-    const c = document.createElement('canvas'); c.width = 40; c.height = 30; c.getContext('2d').fillRect(0, 0, 40, 30);
+    const c = document.createElement('canvas'); c.width = 640; c.height = 400; const g = c.getContext('2d'); g.fillStyle = '#e8eef5'; g.fillRect(0, 0, 640, 400); g.fillStyle = '#003D7C'; g.fillRect(0, 0, 640, 70); g.fillStyle = '#3F8C00'; g.fillRect(40, 120, 260, 200); g.fillStyle = '#1A1A1A'; g.font = '28px sans-serif'; g.fillText('Print de teste', 330, 220);
     const bin = atob(c.toDataURL('image/png').split(',')[1]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
     const dt = new DataTransfer(); dt.items.add(new File([u], 'image.png', { type: 'image/png' }));
     document.querySelector('#txMsg').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
@@ -51,6 +51,18 @@ function check(nome, cond) { if (cond) ok++; else falhas.push(nome); console.log
   check('colar print envia a imagem', (await page.$$eval('#cvMsgs .anexo-img', l => l.length)) > nImg);
   check('nome do print colado', (await page.$$eval('#cvMsgs .anexo-img', l => l.map(e => e.title).join(' '))).includes('print-'));
   await page.screenshot({ path: __dirname + '/../previa/voz_console.png' });
+  check('microfone desenhado no lugar de Enviar', !!(await page.$('#btMic svg')) && await page.isVisible('#btMic') && !(await page.isVisible('#btEnviar')));
+  await page.fill('#txMsg', 'oi');
+  check('com texto aparece Enviar', await page.isVisible('#btEnviar') && !(await page.isVisible('#btMic')));
+  await page.fill('#txMsg', '');
+  const abas = ctx.pages().length;
+  await page.click('#cvMsgs .anexo-img >> nth=-1');
+  await page.waitForSelector('.visor img[src]', { timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: __dirname + '/../previa/visor_console.png' });
+  check('foto abre no visor, sem nova aba', !!(await page.$('.visor img[src]')) && ctx.pages().length === abas);
+  await page.click('.visor-fechar');
+  check('X fecha o visor', !(await page.$('.visor')));
   check('sem erros no console ' + erros.slice(0, 2).join(' | '), erros.length === 0);
   await b.close();
   console.log(`\n${ok} OK · ${falhas.length} falhas`); process.exit(falhas.length ? 1 : 0);

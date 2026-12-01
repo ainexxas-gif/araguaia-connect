@@ -46,10 +46,11 @@ for f in SRC.iterdir():
         for k, v in SUBS.items(): t = t.replace(k, v)
         (PUB / f.name).write_text(t, encoding="utf-8")
 
-# Mensagens de voz: fonte única em compartilhado/voz.js (o mesmo arquivo vai para o painel)
-VOZ = RAIZ.parent.parent / "compartilhado" / "voz.js"
-if VOZ.exists(): shutil.copy(VOZ, PUB / "voz.js")
-else: falha(f"compartilhado/voz.js não encontrado em {VOZ}")
+# Voz e visor de fotos: fonte única em compartilhado/ (os mesmos arquivos vão para o painel)
+for nome in ("voz.js", "visor.js"):
+    arq = RAIZ.parent.parent / "compartilhado" / nome
+    if arq.exists(): shutil.copy(arq, PUB / nome)
+    else: falha(f"compartilhado/{nome} não encontrado em {arq}")
 
 # Fluxos da prévia lidos da migração de carga (fonte única das perguntas)
 carga = sorted(MIGRACOES.glob("*carga_inicial*.sql"))

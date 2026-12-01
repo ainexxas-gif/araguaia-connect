@@ -18,6 +18,15 @@
   "use strict";
   var MAX_SEG = 900, MIN_MS = 800, SEGURAR_MS = 450, CANCELAR_PX = 90;
   var TIPOS = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
+  /* Ícones desenhados (o emoji muda de cara em cada aparelho e no Windows fica fino e sem cor) */
+  var ICONES = {
+    mic: "M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z",
+    lixo: "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
+    play: "M8 5.14v13.72a1 1 0 0 0 1.52.85l10.6-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z",
+    pausa: "M6 19h4V5H6v14zm8-14v14h4V5h-4z",
+    enviar: "M3.4 20.4l17.45-7.48a1 1 0 0 0 0-1.84L3.4 3.6a.993.993 0 0 0-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z"
+  };
+  function icone(n, tam) { tam = tam || 24; return '<svg viewBox="0 0 24 24" width="' + tam + '" height="' + tam + '" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + ICONES[n] + '"/></svg>'; }
   var EXT = { "audio/mp4": "m4a", "audio/webm": "webm", "audio/ogg": "ogg", "audio/aac": "aac", "audio/mpeg": "mp3", "audio/wav": "wav" };
 
   function suportado() {
@@ -93,10 +102,11 @@
       ".voz-ativa>*:not(.voz-barra):not(.voz-mic){display:none!important}" +
       ".voz-ativa.voz-travada>.voz-mic{display:none!important}" +
       ".voz-ativa:not(.voz-travada)>.voz-mic{background:#D93025!important;color:#fff!important;transform:scale(1.18);box-shadow:0 0 0 6px rgba(217,48,37,.18)}" +
+      ".voz-mic svg{display:block;pointer-events:none}" +
       ".voz-mic{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform .15s}" +
       ".voz-barra{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:46px;padding:0 6px 0 4px;border-radius:23px;background:var(--card2,#F0F4FA);border:1px solid var(--borda,#D9E2EC);overflow:hidden;-webkit-user-select:none;user-select:none}" +
       ".voz-barra button{flex:0 0 auto;border:0;background:none;font:inherit;cursor:pointer;color:inherit}" +
-      ".voz-lixo{width:38px;height:38px;border-radius:50%;font-size:18px}.voz-lixo:hover{background:rgba(217,48,37,.12)}" +
+      ".voz-lixo{width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;opacity:.75}.voz-lixo:hover{background:rgba(217,48,37,.12)}" +
       ".voz-ponto{flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:#D93025;animation:vozPisca 1s infinite}" +
       "@keyframes vozPisca{50%{opacity:.25}}" +
       ".voz-tempo{flex:0 0 auto;font-variant-numeric:tabular-nums;font-weight:700;min-width:38px}" +
@@ -107,7 +117,7 @@
       ".voz-barra .voz-enviar{display:none;width:40px;height:40px;border-radius:50%;background:#3F8C00!important;color:#fff!important;font-size:17px;align-items:center;justify-content:center}" +
       ".voz-travada .voz-barra .voz-enviar{display:inline-flex}" +
       ".voz{display:flex;align-items:center;gap:8px;min-width:210px;max-width:280px;margin:2px 0 4px;white-space:normal}" +
-      ".voz-play{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:0;background:#003D7C;color:#fff;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;letter-spacing:-1px}" +
+      ".voz-play{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:0;background:#003D7C;color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}" +
       ".voz-trilha{flex:1;min-width:0;display:flex;align-items:center;gap:2px;height:30px;cursor:pointer}" +
       ".voz-trilha i{flex:1 1 0;max-width:4px;min-width:2px;border-radius:2px;background:currentColor;opacity:.3}" +
       ".voz-trilha i.ok{opacity:1;background:#1A8CFF}" +
@@ -129,10 +139,10 @@
       barra = document.createElement("div");
       barra.className = "voz-barra";
       barra.setAttribute("role", "group"); barra.setAttribute("aria-label", "Gravando áudio");
-      barra.innerHTML = '<button type="button" class="voz-lixo" aria-label="Cancelar áudio" title="Cancelar">🗑</button>' +
+      barra.innerHTML = '<button type="button" class="voz-lixo" aria-label="Cancelar áudio" title="Cancelar">' + icone("lixo", 22) + '</button>' +
         '<span class="voz-ponto" aria-hidden="true"></span><span class="voz-tempo" aria-live="off">0:00</span>' +
         '<span class="voz-onda" aria-hidden="true"></span><span class="voz-dica">◀ deslize para cancelar</span>' +
-        '<button type="button" class="voz-enviar" aria-label="Enviar áudio" title="Enviar áudio">➤</button>';
+        '<button type="button" class="voz-enviar" aria-label="Enviar áudio" title="Enviar áudio">' + icone("enviar", 20) + '</button>';
       linha().classList.add("voz-ativa"); linha().insertBefore(barra, botao); ativos++;
       barra.querySelector(".voz-lixo").addEventListener("click", function () { terminar(false); });
       barra.querySelector(".voz-enviar").addEventListener("click", function () { terminar(true); });
@@ -217,7 +227,7 @@
     if (!ehAudio(m)) return "";
     var seg = Number(m.segundos) || 0;
     return '<div class="voz" data-voz="' + esc(m.anexo_path) + '" data-seg="' + seg + '">' +
-      '<button type="button" class="voz-play" aria-label="Ouvir áudio">▶</button>' +
+      '<button type="button" class="voz-play" aria-label="Ouvir áudio">' + icone("play", 22) + '</button>' +
       '<span class="voz-trilha" role="slider" aria-label="Posição do áudio" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">' + barras(m.anexo_path) + "</span>" +
       '<span class="voz-dur">' + (seg ? mmss(seg) : "0:00") + "</span>" +
       '<button type="button" class="voz-vel" aria-label="Velocidade">1×</button></div>';
@@ -236,7 +246,7 @@
   function duracao(el) { var d = player && isFinite(player.duration) && player.duration > 0 ? player.duration : 0; return d || Number(el.getAttribute("data-seg")) || 0; }
   function marcar(tocando) {
     if (!atual) return;
-    var b = atual.querySelector(".voz-play"); b.textContent = tocando ? "❚❚" : "▶"; b.setAttribute("aria-label", tocando ? "Pausar áudio" : "Ouvir áudio");
+    var b = atual.querySelector(".voz-play"); b.innerHTML = icone(tocando ? "pausa" : "play", 22); b.setAttribute("aria-label", tocando ? "Pausar áudio" : "Ouvir áudio");
     atual.classList.toggle("tocando", !!tocando);
   }
   function desenhar() {
@@ -290,6 +300,6 @@
     });
   }
 
-  window.VozCA = { suportado: suportado, gravando: gravando, ligarBotao: ligarBotao, html: html, ehAudio: ehAudio, ligarTocadores: ligarTocadores,
+  window.VozCA = { suportado: suportado, gravando: gravando, icone: icone, ligarBotao: ligarBotao, html: html, ehAudio: ehAudio, ligarTocadores: ligarTocadores,
     prepararLinks: prepararLinks, mmss: mmss, _tipoGravacao: tipoGravacao, _semParametros: semParametros };
 })();

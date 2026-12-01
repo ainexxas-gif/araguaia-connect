@@ -108,10 +108,11 @@ def montar(previa):
         "/* gerado por montar.py — não editar */\nwindow.CFG=%s;\n" % json.dumps(cfg, ensure_ascii=False))
     for f in JS[1:]:
         shutil.copy(os.path.join(SITE, f), destino)
-    voz = os.path.normpath(os.path.join(RAIZ, "..", "..", "compartilhado", "voz.js"))   # mensagens de voz: mesma fonte do app do consultor
-    if not os.path.exists(voz):
-        falha("compartilhado/voz.js não encontrado em %s" % voz)
-    shutil.copy(voz, destino)
+    for nome in ("voz.js", "visor.js"):   # voz e visor de fotos: mesma fonte do app do consultor
+        arq = os.path.normpath(os.path.join(RAIZ, "..", "..", "compartilhado", nome))
+        if not os.path.exists(arq):
+            falha("compartilhado/%s não encontrado em %s" % (nome, arq))
+        shutil.copy(arq, destino)
     if previa:
         shutil.copy(os.path.join(SITE, "mock.js"), destino)
         open(os.path.join(destino, "mock_seed.js"), "w", encoding="utf-8").write(
