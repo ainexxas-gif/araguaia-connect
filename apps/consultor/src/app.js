@@ -21,6 +21,7 @@
     desassinar: null, ultDigitar: 0 };
 
   function $(id) { return document.getElementById(id); }
+  var VOZ = !!(window.VozCA && VozCA.suportado());
   var ACEITA = "image/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt";
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -404,6 +405,7 @@
   /* Anexo na bolha: foto aparece em miniatura; outros arquivos viram um botão para abrir. */
   function htmlAnexo(m) {
     if (!m.anexo_path) return "";
+    if (window.VozCA && VozCA.ehAudio(m)) return VozCA.html(m);
     var nome = m.anexo_nome || "anexo";
     if (/^image\//.test(m.anexo_mime || "") && !/hei[cf]/.test(m.anexo_mime || ""))
       return '<button type="button" class="anexo-img" data-anexo="' + esc(m.anexo_path) + '" aria-label="Abrir foto ' + esc(nome) + '"><img alt="" data-img="' + esc(m.anexo_path) + '"></button>';
@@ -436,6 +438,7 @@
     tl.innerHTML = S.bot ? htmlBot() : S.conv ? htmlChamado() : "";
     if (rolarFim || perto) tl.scrollTop = tl.scrollHeight;
     carregarMiniaturas();
+    if (window.VozCA && api.linkArquivo) VozCA.prepararLinks(tl, api.linkArquivo);
   }
   function htmlBot() {
     var b = S.bot, ult = { v: "" }, h = "";
@@ -487,6 +490,7 @@
   function renderCompositor(forcar) {
     var modo = modoCompositor(), box = $("compositor");
     if (!forcar && modo === S.modoComp) return;
+    if (modo === S.modoComp && window.VozCA && VozCA.gravando()) return; // não interrompe um áudio sendo gravado
     var rasc = $("in-msg") ? $("in-msg").value : "";
     S.modoComp = modo;
     var h = "";
@@ -496,9 +500,10 @@
         (S.confirma === "fluxo" ? "Confirmar: descartar" : "Descartar") + '</button><button type="button" class="btn btn-verde" id="btn-enviar-pedido">Enviar pedido</button></div>';
     } else if (modo === "texto") {
       h = '<div class="comp-linha"><button type="button" class="btn-clipe" id="btn-clipe" aria-label="Anexar foto ou arquivo" title="Anexar foto ou arquivo">📎</button>' +
-        '<input type="file" id="in-arq" multiple accept="' + ACEITA + '" hidden><textarea id="in-msg" rows="1" maxlength="2000" placeholder="Mensagem" enterkeyhint="send" aria-label="Mensagem"></textarea>' +
-        '<button type="button" class="btn-enviar" id="btn-enviar" aria-label="Enviar">➤</button></div>' +
-        '<div class="comp-dica">' + (ehCelular() ? "Toque em ➤ para enviar" : "Enter envia · Shift+Enter pula linha") +
+        '<input type="file" id="in-arq" multiple accept="' + ACEITA + '" hidden><textarea id="in-msg" rows="1" maxlength="2000" placeholder="Mensagem ou cole um print" enterkeyhint="send" aria-label="Mensagem"></textarea>' +
+        '<button type="button" class="btn-enviar" id="btn-enviar" aria-label="Enviar">➤</button>' +
+        (VOZ ? '<button type="button" class="btn-enviar btn-mic" id="btn-mic" aria-label="Gravar áudio (segure para gravar)" title="Segure para gravar · toque para gravar sem segurar">🎤</button>' : "") + "</div>" +
+        '<div class="comp-dica">' + (ehCelular() ? (VOZ ? "Segure 🎤 para gravar áudio · toque em ➤ para enviar texto" : "Toque em ➤ para enviar") : "Enter envia · Shift+Enter pula linha" + (VOZ ? " · 🎤 grava áudio" : "")) +
         (REAL ? "" : ' · Prévia: <button type="button" class="link" data-sim="aguardar">atendente pede informação</button> <button type="button" class="link" data-sim="encerrar">atendente encerra</button>') + "</div>";
     } else if (modo === "avaliar") {
       h = '<div class="avaliar"><div class="av-tit">Como foi este atendimento? Dê uma nota de 1 a 10</div><div class="notas" role="radiogroup" aria-label="Nota de 1 a 10">' +
@@ -510,9 +515,15 @@
       h = '<div class="comp-acoes"><button type="button" class="btn btn-prim btn-largo" id="btn-novo-2">Novo atendimento</button></div>';
     }
     box.innerHTML = h;
-    var im = $("in-msg"); if (im) { im.value = rasc || lsGet(chaveMsg()) || ""; ajustarAltura(im); }
+    var im = $("in-msg"); if (im) { im.value = rasc || lsGet(chaveMsg()) || ""; ajustarAltura(im); trocarMic(); }
+    if ($("btn-mic")) VozCA.ligarBotao($("btn-mic"), { linha: box.querySelector(".comp-linha"), enviar: enviarAudio, erro: function (t) { toast(t, "erro"); } });
     var alvo = box.querySelector("[data-foco]");
     if (alvo && desktop()) alvo.focus({ preventScroll: true });
+  }
+  /* Igual ao WhatsApp: com a caixa vazia aparece o microfone; com texto, o ➤. */
+  function trocarMic() {
+    var mic = $("btn-mic"), env = $("btn-enviar"), im = $("in-msg"); if (!mic || !env || !im) return;
+    var vazio = !im.value.trim(); mic.hidden = !vazio; env.hidden = vazio;
   }
   function chaveMsg() { return "ld_msg::" + (S.conv ? S.conv.id : ""); }
   function compPergunta(p) {
@@ -570,6 +581,12 @@
     var sim = t.closest("[data-sim]");
     if (sim && api._simular) api._simular(S.conv.id, sim.getAttribute("data-sim")).then(function (c) { S.conv = c; S.modoComp = ""; renderConversa(true); carregarLista(); });
   });
+  /* Colar print/imagem (Ctrl+V, ou "Colar" no celular) direto na caixa de mensagem. */
+  $("compositor").addEventListener("paste", function (e) {
+    if (e.target.id !== "in-msg" || !S.conv) return;
+    var fs = arquivosColados(e.clipboardData); if (!fs.length) return;
+    e.preventDefault(); enviarArquivos(fs);
+  });
   $("compositor").addEventListener("keydown", function (e) {
     if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.isComposing) return;
     if (e.target.id === "in-resp") { if (e.target.tagName === "TEXTAREA" && ehCelular()) return; e.preventDefault(); responder(e.target.value); }
@@ -578,7 +595,7 @@
   });
   $("compositor").addEventListener("input", function (e) {
     if (e.target.id === "in-msg") {
-      ajustarAltura(e.target); lsSet(chaveMsg(), e.target.value || null);
+      ajustarAltura(e.target); lsSet(chaveMsg(), e.target.value || null); trocarMic();
       if (api.avisarDigitando && S.conv && Date.now() - S.ultDigitar > 3000) { S.ultDigitar = Date.now(); api.avisarDigitando(S.conv.id); }
     }
     if (e.target.id === "in-resp") {
@@ -588,6 +605,7 @@
       if (S.bot.erro) { S.bot.erro = ""; var er = $("compositor").querySelector(".comp-erro"); if (er) er.remove(); e.target.classList.remove("invalido"); }
     }
   });
+  if (window.VozCA) VozCA.ligarTocadores($("timeline"), function (p) { return api.linkArquivo(p); }, function (t) { toast(t, "erro"); });
   $("timeline").addEventListener("click", function (e) {
     var c = e.target.closest("[data-corrigir]"); if (c) { corrigir(c.getAttribute("data-corrigir")); return; }
     var a = e.target.closest("[data-anexo]"); if (a) abrirAnexo(a.getAttribute("data-anexo"));
@@ -604,6 +622,17 @@
   });
   $("conv-voltar").addEventListener("click", function () { ir("#/"); });
 
+  function arquivosColados(dt) {
+    var fs = []; if (!dt) return fs;
+    Array.prototype.forEach.call(dt.items || [], function (it) { if (it.kind === "file") { var f = it.getAsFile(); if (f) fs.push(f); } });
+    if (!fs.length) fs = Array.prototype.slice.call(dt.files || []);
+    return fs.map(function (f, i) {
+      if (!/^image\//.test(f.type) || (f.name && !/^image\.\w+$/i.test(f.name))) return f;
+      var ext = (f.type.split("/")[1] || "png").replace("jpeg", "jpg");
+      var nome = "print-" + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, "") + (i ? "-" + (i + 1) : "") + "." + ext;
+      try { return new File([f], nome, { type: f.type }); } catch (er) { return f; }
+    });
+  }
   function arquivoOk(f) {
     if (f.size > 20 * 1024 * 1024) { toast(f.name + ": arquivo grande demais (máximo 20 MB).", "erro"); return false; }
     return true;
@@ -618,10 +647,22 @@
       try {
         var anexo = await api.enviarArquivo(c.id, f);
         await api.enviarMensagem(c.id, i === 0 ? txt : "", anexo);
-        if (i === 0 && txt && $("in-msg")) { $("in-msg").value = ""; ajustarAltura($("in-msg")); lsSet(chaveMsg(), null); }
+        if (i === 0 && txt && $("in-msg")) { $("in-msg").value = ""; ajustarAltura($("in-msg")); lsSet(chaveMsg(), null); trocarMic(); }
       } catch (e) { falha(e); }
       S.pendentes = S.pendentes.filter(function (p) { return p !== pend; });
     }
+    if (S.conv && S.conv.id === c.id) { S.assinatura = ""; await atualizarConversa(); renderTimeline(true); }
+  }
+  async function enviarAudio(arquivo, segundos) {
+    var c = S.conv; if (!c) return;
+    var pend = { chamado: c.id, texto: "🎤 Áudio de " + VozCA.mmss(segundos) + " (enviando…)", em: new Date().toISOString() };
+    S.pendentes.push(pend); renderTimeline(true);
+    try {
+      var anexo = await api.enviarArquivo(c.id, arquivo);
+      anexo.nome = "Áudio"; anexo.segundos = segundos;
+      await api.enviarMensagem(c.id, "", anexo);
+    } catch (e) { falha(e); }
+    S.pendentes = S.pendentes.filter(function (p) { return p !== pend; });
     if (S.conv && S.conv.id === c.id) { S.assinatura = ""; await atualizarConversa(); renderTimeline(true); }
   }
   async function anexarNoFluxo(f) {
@@ -633,10 +674,10 @@
   async function enviarTexto() {
     var im = $("in-msg"), txt = im.value.trim(); if (!txt || !S.conv) return;
     var c = S.conv, pend = { chamado: c.id, texto: txt, em: new Date().toISOString() };
-    S.pendentes.push(pend); im.value = ""; ajustarAltura(im); lsSet(chaveMsg(), null);
+    S.pendentes.push(pend); im.value = ""; ajustarAltura(im); lsSet(chaveMsg(), null); trocarMic();
     renderTimeline(true);
     try { await api.enviarMensagem(c.id, txt); }
-    catch (e) { falha(e); im.value = txt; }
+    catch (e) { falha(e); im.value = txt; trocarMic(); }
     S.pendentes = S.pendentes.filter(function (p) { return p !== pend; });
     if (S.conv && S.conv.id === c.id) { S.assinatura = ""; await atualizarConversa(); renderTimeline(true); }
     if (desktop() && $("in-msg")) $("in-msg").focus({ preventScroll: true });

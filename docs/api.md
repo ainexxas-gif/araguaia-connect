@@ -16,7 +16,7 @@ Chamadas via `POST /rest/v1/rpc/<nome>` com o token do login Microsoft. Todas ex
 | `ca_enviar_respostas` | `p_chamado uuid, p_respostas jsonb` | chamado (`na_fila` ou já `em_atendimento`) |
 | `ca_meus_chamados` | `p_limite int = 50, p_antes timestamptz` | `[chamado + nao_lidas]` |
 | `ca_chamado` | `p_chamado uuid` | chamado + `mensagens` (+ `eventos`, `historico_solicitante` para atendente) |
-| `ca_enviar_mensagem` | `p_chamado, p_conteudo, p_tipo='texto', p_anexo jsonb {path,nome,mime}, p_interna=false` | `{id, autor, criada_em}` |
+| `ca_enviar_mensagem` | `p_chamado, p_conteudo, p_tipo='texto', p_anexo jsonb {path,nome,mime,segundos?}, p_interna=false` | `{id, autor, criada_em}` |
 | `ca_marcar_lidas` | `p_chamado` | nº de mensagens marcadas |
 | `ca_desistir` | `p_chamado, p_motivo` | chamado |
 | `ca_avaliar` | `p_chamado, p_nota smallint (1 a 10), p_comentario` | chamado |
@@ -76,5 +76,13 @@ Mandar no máximo 1 a cada 3 s e não pôr texto da mensagem no payload.
 Arquivos vão para o Storage, bucket privado `central-atendimento`, no caminho `<id do chamado>/<nome>`
 (até 20 MB; fotos, PDF, Word, Excel, CSV e texto). Quem vê o chamado pode ler; quem vê e o chamado está aberto pode enviar.
 Depois do upload, `ca_enviar_mensagem(p_chamado, p_conteudo, 'texto', p_anexo => {path, nome, mime})` grava a mensagem
-(o tipo vira `imagem` ou `arquivo`). Para abrir, o front pede um link assinado de 1 hora (`/storage/v1/object/sign/...`).
+(o tipo vira `imagem`, `audio` ou `arquivo`). Para abrir, o front pede um link assinado de 1 hora (`/storage/v1/object/sign/...`).
 Perguntas de fluxo com `campo: "arquivo"`: o app sobe o arquivo durante o fluxo e, ao enviar o pedido, manda cada arquivo como mensagem.
+
+### Mensagens de voz (migração 10)
+
+Áudio é um anexo com `mime` `audio/*` (o bucket aceita webm, ogg, mp4/m4a, aac, mp3 e wav). O front manda também
+`segundos` (duração gravada, até 900); o banco guarda em `mensagens.metadados` e o `ca_chamado` devolve `segundos` em cada
+mensagem. Gravação e tocador ficam em `compartilhado/voz.js`, copiado pelos dois `montar.py` (fonte única).
+O iPhone grava `audio/mp4` (AAC); Chrome/Android grava `audio/mp4` nas versões novas ou `audio/webm` (Opus).
+Colar imagem (Ctrl+V ou "Colar" no celular) na caixa de mensagem envia como anexo, com nome `print-AAAAMMDDhhmmss.png`.

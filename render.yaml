@@ -29,7 +29,7 @@ services:
         value: no-cache
       - path: /*
         name: Content-Security-Policy
-        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cnbicexublaxoctsxjgq.supabase.co wss://cnbicexublaxoctsxjgq.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'"
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cnbicexublaxoctsxjgq.supabase.co; media-src 'self' blob: https://cnbicexublaxoctsxjgq.supabase.co; connect-src 'self' https://cnbicexublaxoctsxjgq.supabase.co wss://cnbicexublaxoctsxjgq.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'"
 
   - type: web
     name: araguaia-connect-painel
@@ -58,4 +58,4 @@ services:
         value: no-cache
       - path: /*
         name: Content-Security-Policy
-        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cnbicexublaxoctsxjgq.supabase.co wss://cnbicexublaxoctsxjgq.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'"
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cnbicexublaxoctsxjgq.supabase.co; media-src 'self' blob: https://cnbicexublaxoctsxjgq.supabase.co; connect-src 'self' https://cnbicexublaxoctsxjgq.supabase.co wss://cnbicexublaxoctsxjgq.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'"

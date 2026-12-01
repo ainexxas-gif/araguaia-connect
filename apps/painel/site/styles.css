@@ -378,6 +378,7 @@ textarea.modoNota{background:var(--notaFundo);border-color:var(--ambar)}
 
 /* anexos */
 .cv-comp .linha .clipe{flex:0 0 auto;font-size:18px;padding:0 12px}
+.cv-comp .linha .mic{flex:0 0 auto;font-size:17px;padding:0 12px;border-radius:50%;min-width:40px}
 .msg .anexo-img{display:block;padding:0;border:0;background:rgba(0,0,0,.05);cursor:zoom-in;margin:4px 0;border-radius:8px;overflow:hidden;min-width:120px;min-height:60px;max-width:260px}
 .msg .anexo-img img{display:block;max-width:260px;max-height:260px;width:auto;height:auto}
 .msg .anexo-img.falhou::after{content:"Foto indisponível";display:block;padding:16px 12px;font-size:13px;color:var(--tx3)}
