@@ -45,6 +45,7 @@ Os cadastros e fluxos da prévia saem da migração de carga inicial; atendentes
 ## Arquivos
 
 - `site/` fonte: `index.html`, `styles.css`, `app.js` (base), `console.js`, `cadastros.js`, `fluxos.js`, `indicadores.js`, `iniciar.js`
+- `site/avisos.js` tempo real (Realtime do Supabase, respeita o RLS), som, título piscando e notificação quando chega atendimento ou mensagem; botão 🔔 no topo liga/desliga o som neste navegador
 - `site/motor.js` definição única dos indicadores (mesmas regras de `ca_indicadores`)
 - `site/fluxo_motor.js` cópia em JS de `validar_definicao` / `validar_respostas`, usada no simulador; o servidor confere antes de publicar
 - `site/mock.js` só na prévia

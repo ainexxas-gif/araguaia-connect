@@ -45,6 +45,7 @@ async function iniciar(){
   A.setTop();if(window.ResizeObserver)new ResizeObserver(A.setTop).observe($("#hdr"));window.addEventListener("resize",A.setTop);
   var h=(location.hash||"").slice(1).split("/");
   A.irPara(h[0]||"console",h[1]?decodeURIComponent(h[1]):null);
+  if(A.abaAtual!=="console")A.modulos.console.vigiar();   /* aviso de atendimento novo vale em qualquer aba */
   /* contexto (presença dos colegas, cadastros) atualiza a cada minuto */
   setInterval(function(){if(!document.hidden)A.recarregarContexto().catch(function(){});},60000);
 }
