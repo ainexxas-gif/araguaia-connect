@@ -85,6 +85,10 @@ A.sair=function(){
   history.replaceState(null,"",location.pathname+location.search);location.reload();
 };
 A.temSessao=function(){return window.MOCK?window.MOCK.logado():!!lerSessao();};
+/* token válido para o Realtime (renova se faltar menos de 1 min) */
+A.tokenAtual=async function(){var s=lerSessao();if(!s)return null;
+  if(s.expira&&s.expira-Date.now()<60000){try{await renovar();s=lerSessao();}catch(e){return null;}}
+  return s&&s.access_token;};
 
 /* ---------- rede: uma função para tudo ---------- */
 A.rpc=async function(nome,args,tentou){

@@ -61,7 +61,7 @@ function desenhaLista(){
   $("#clChips").innerHTML=chipsVis().map(function(c){var n=c.l().length;
     return '<button data-f="'+c.id+'" class="'+(S.filtro===c.id?"ativa":"")+'">'+c.nome+' <span class="n">'+(c.id==="encerrados"&&!S.encLido?"…":n)+'</span></button>';}).join("");
   var nf=S.painel?S.painel.fila.length:0,b=$("#nFila");b.hidden=!nf;b.textContent=nf;
-  document.title=(nf?"("+nf+") ":"")+A.cfg.nomeProduto;
+  A.tituloBase=(nf?"("+nf+") ":"")+A.cfg.nomeProduto;if(!(A.avisos&&A.avisos.piscando()))document.title=A.tituloBase;
   /* resumo das filas: só as que têm gente esperando */
   var fs=(S.painel?S.painel.filas:[]).filter(function(f){return f.na_fila>0;});
   $("#clFilas").innerHTML=fs.length?fs.map(function(f){var m=A.minEntre(f.mais_antigo_em),lim=fila(f.id).sla_espera_min||15,cl=m<lim*.7?"ok":m<lim?"at":"rd";
@@ -94,11 +94,24 @@ async function carregarLista(){
     var p=A.rpc("ca_painel_atendente",{}),q=A.pode("supervisor")?A.rpc("ca_console_lista",{p_visao:"equipe"}):Promise.resolve([]);
     S.painel=await p;S.equipe=await q;
     A.eu.presenca=S.painel.eu.presenca;A.mostraPresenca();
-    desenhaLista();
+    desenhaLista();novidades();
     if(S.sel&&S.det){var c=todos()[S.sel];
       if(!c||c.status!==S.det.status||(c.atendente&&c.atendente.id)!==(S.det.atendente&&S.det.atendente.id)||c.ultima_msg_em!==S.det.ultima_msg_em)carregarDet();}
   }catch(e){}
 }
+/* O que chegou desde a última leitura: chamado novo na fila (ou distribuído para mim) e mensagem do consultor
+   num chamado meu. A primeira leitura só memoriza, para não tocar ao abrir a página. */
+function novidades(){
+  if(!A.avisos||!S.painel)return;
+  var vis=S.visto,primeira=!vis,novo={},novos=[],aberto=atento();
+  (S.painel.fila||[]).concat(S.painel.meus||[]).forEach(function(c){novo[c.id]=c.ultima_msg_autor==="solicitante"?c.ultima_msg_em||"":"";
+    if(primeira)return;
+    if(!(c.id in vis)){novos.push(c);return;}
+    if(c.status!=="na_fila"&&souDono(c)&&novo[c.id]&&novo[c.id]!==vis[c.id]&&(c.id!==S.sel||!aberto))A.avisos.mensagemNova(c);});
+  S.visto=novo;
+  if(novos.length)A.avisos.chamadosNovos(novos);
+}
+function atento(){return !document.hidden&&document.hasFocus();}
 async function carregarEncerrados(){try{S.encerrados=await A.rpc("ca_console_lista",{p_visao:"encerrados_hoje"});S.encLido=true;desenhaLista();}catch(e){}}
 
 /* ---------- conversa ---------- */
@@ -352,18 +365,31 @@ A.escolhas=function(el,cb){if(!el)return;el.addEventListener("click",function(e)
   var ja=b.classList.contains("sel");$$("button",el).forEach(function(x){x.classList.remove("sel");});
   if(!ja){b.classList.add("sel");el.setAttribute("data-valor",b.getAttribute("data-v"));}else el.removeAttribute("data-valor");if(cb)cb();});};
 
+/* Vigia: roda desde a entrada no painel, em qualquer aba, para o aviso de atendimento novo nunca depender de F5.
+   Tempo real: o Supabase avisa na hora (avisos.js) e a tela relê. A consulta periódica fica de rede de segurança:
+   a cada 5 s sem tempo real, 15 s com ele, 20 s com a aba em segundo plano ou em outra tela do painel. */
+function vigiar(){
+  if(S.vigia)return;S.vigia=true;if(!S.montado)montar();
+  var naTela=function(){return A.abaAtual==="console"&&!document.hidden;};
+  if(A.avisos)A.avisos.ligar(function(){carregarLista();if(S.sel&&naTela())carregarDet();});
+  document.addEventListener("visibilitychange",function(){if(!document.hidden){carregarLista();if(S.sel&&naTela())carregarDet();}});
+  var tique=0;
+  S.timer=setInterval(function(){tique++;var vivo=A.avisos&&A.avisos.aoVivo();
+    if(!naTela()?tique%4===0:(!vivo||tique%3===0))carregarLista();},5000);
+  S.timerDet=setInterval(function(){if(S.sel&&naTela()&&!(A.avisos&&A.avisos.aoVivo()))carregarDet();},4000);
+  S.timerEnc=setInterval(function(){if(naTela())carregarEncerrados();},60000);
+  S.relogio=setInterval(function(){if(naTela()&&S.filtro==="fila")desenhaLista();},30000);
+}
+
 A.modulos.console={
   mostrar:function(sub){
     if(!S.montado)montar();
     carregarLista().then(function(){if(sub&&sub!==S.sel)abrir(sub);});
     if(!S.encLido)carregarEncerrados();
-    clearInterval(S.timer);clearInterval(S.timerDet);clearInterval(S.relogio);clearInterval(S.timerEnc);
-    /* Realtime do Supabase fica para a próxima versão; até lá, consulta leve a cada 5 s só com a aba visível */
-    S.timer=setInterval(function(){if(A.abaAtual==="console"&&!document.hidden)carregarLista();},5000);
-    S.timerDet=setInterval(function(){if(A.abaAtual==="console"&&S.sel&&!document.hidden)carregarDet();},4000);
-    S.timerEnc=setInterval(function(){if(A.abaAtual==="console"&&!document.hidden)carregarEncerrados();},60000);
-    S.relogio=setInterval(function(){if(A.abaAtual==="console"&&S.filtro==="fila")desenhaLista();},30000);
+    vigiar();
   },
+  vigiar:function(){vigiar();carregarLista();},
+  abrir:function(id){if(A.abaAtual!=="console")A.irPara("console",id);else abrir(id);},
   recarregar:carregarLista
 };
 })();

@@ -21,7 +21,7 @@ NOME = "Araguaia Connect"            # nome provisório: único ponto de configu
 SUPABASE_URL = os.environ.get("SUPABASE_URL") or "https://cnbicexublaxoctsxjgq.supabase.co"
 CHAVE_PUBLICAVEL = os.environ.get("SUPABASE_KEY") or "sb_publishable_goK2pfeTHlSnJWFsVF4-Bg_lCOYvhuT"   # publicável: pode ficar no front
 PERMITIDOS = [SUPABASE_URL, "http://www.w3.org/2000/svg", "http://www.w3.org/1999/xlink"]
-JS = ["config.js", "app.js", "fluxo_motor.js", "motor.js", "console.js", "cadastros.js", "fluxos.js", "indicadores.js", "iniciar.js"]
+JS = ["config.js", "app.js", "fluxo_motor.js", "motor.js", "console.js", "cadastros.js", "fluxos.js", "indicadores.js", "avisos.js", "iniciar.js"]
 
 
 def falha(msg):
