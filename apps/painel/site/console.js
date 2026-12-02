@@ -15,8 +15,8 @@ function ativo(c){return c.status==="em_atendimento"||c.status==="aguardando_sol
 
 var CHIPS=[
   {id:"fila",nome:"Na fila",l:function(){return S.painel?S.painel.fila:[];}},
-  {id:"meus",nome:"Comigo",l:function(){return S.painel?S.painel.meus:[];}},
-  {id:"equipe",nome:"Em atendimento",papel:"supervisor",l:function(){return S.equipe;}},
+  /* "Em atendimento": o atendente vê só os dele; supervisor/admin veem os de todos no seu escopo (não há mais aba "Comigo"). */
+  {id:"andamento",nome:"Em atendimento",l:function(){return A.pode("supervisor")?S.equipe:(S.painel?S.painel.meus:[]);}},
   {id:"encerrados",nome:"Encerrados hoje",l:function(){return S.encerrados;}}
 ];
 function chipsVis(){return CHIPS.filter(function(c){return !c.papel||A.pode(c.papel);});}
@@ -34,7 +34,7 @@ function montar(){
   $("#pane-console").innerHTML=
   '<div class="cons" id="cons">'+
    '<section class="cl">'+
-    '<div class="cl-top"><div class="chips" id="clChips"></div>'+
+    '<div class="cl-top"><div class="chipsW" id="clChipsW"><div class="chips" id="clChips"></div><button class="chipsMais" id="clChipsMais" type="button" aria-label="Ver mais opções" title="Ver mais opções" tabindex="-1">›</button></div>'+
     '<div style="display:flex;gap:6px"><input id="clBusca" type="search" placeholder="Nome, matrícula, protocolo ou nº do documento" aria-label="Buscar chamados"><button class="bt" id="clProx" title="Assume o próximo das suas filas (prioridade e depois o mais antigo)">Pegar próximo</button></div>'+
     '<div class="filasAgora" id="clFilas"></div></div>'+
     '<div class="cl-lista" id="clLista"></div>'+
@@ -45,11 +45,17 @@ function montar(){
   $("#clBusca").addEventListener("input",function(e){S.busca=e.target.value;desenhaLista();});
   $("#clChips").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;S.filtro=b.getAttribute("data-f");desenhaLista();
     if(S.filtro==="encerrados")carregarEncerrados();});
+  /* abas numa linha só: rolam para o lado (roda do mouse também), com sombra e seta mostrando que tem mais */
+  var ch=$("#clChips");
+  ch.addEventListener("scroll",marcaChips,{passive:true});
+  ch.addEventListener("wheel",function(e){if(ch.scrollWidth>ch.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){ch.scrollLeft+=e.deltaY;e.preventDefault();}},{passive:false});
+  $("#clChipsMais").addEventListener("click",function(){ch.scrollBy({left:ch.clientWidth*0.7,behavior:"smooth"});});
+  window.addEventListener("resize",marcaChips);
   $("#clLista").addEventListener("click",function(e){var b=e.target.closest(".it");if(b)abrir(b.getAttribute("data-id"));});
   $("#clProx").addEventListener("click",async function(){
     var r;try{r=await A.acao("ca_proximo",{});}catch(e){return;}
     if(!r){A.toast("Não há chamados aguardando nas suas filas.");return;}
-    A.toast("Chamado "+r.protocolo+" assumido.","ok");S.filtro="meus";await carregarLista();abrir(r.id);});
+    A.toast("Chamado "+r.protocolo+" assumido.","ok");S.filtro="andamento";await carregarLista();abrir(r.id);});
   $("#cv").addEventListener("click",cliqueConversa);
   $("#inf").addEventListener("click",cliqueInfo);
   $("#inf").addEventListener("change",function(e){if(e.target.id==="infPrio")prioridade(+e.target.value);});
@@ -57,9 +63,13 @@ function montar(){
 }
 
 /* ---------- lista ---------- */
+function marcaChips(){var c=$("#clChips"),w=$("#clChipsW");if(!c||!w)return;
+  w.classList.toggle("temDir",c.scrollLeft+c.clientWidth<c.scrollWidth-2);w.classList.toggle("temEsq",c.scrollLeft>2);}
 function desenhaLista(){
   $("#clChips").innerHTML=chipsVis().map(function(c){var n=c.l().length;
     return '<button data-f="'+c.id+'" class="'+(S.filtro===c.id?"ativa":"")+'">'+c.nome+' <span class="n">'+(c.id==="encerrados"&&!S.encLido?"…":n)+'</span></button>';}).join("");
+  var at=$("#clChips .ativa");if(at&&at.scrollIntoView&&$("#clChips").scrollWidth>$("#clChips").clientWidth){var c=$("#clChips"),l=at.offsetLeft-c.offsetLeft;if(l<c.scrollLeft||l+at.offsetWidth>c.scrollLeft+c.clientWidth)c.scrollLeft=l-8;}
+  marcaChips();
   var nf=S.painel?S.painel.fila.length:0,b=$("#nFila");b.hidden=!nf;b.textContent=nf;
   A.tituloBase=(nf?"("+nf+") ":"")+A.cfg.nomeProduto;if(!(A.avisos&&A.avisos.piscando()))document.title=A.tituloBase;
   /* resumo das filas: só as que têm gente esperando */
@@ -68,7 +78,7 @@ function desenhaLista(){
     return '<span class="tag '+cl+'" title="'+esc(f.nome)+': '+f.na_fila+' aguardando, o mais antigo há '+A.dur(m)+'; '+f.online+' online'+(f.em_expediente?"":" · fora do expediente")+'">'+esc(f.nome.replace(/^[A-Z]+ · /,""))+' · '+f.na_fila+' · '+A.dur(m)+'</span>';}).join(""):'<span class="sub">Nenhuma fila com chamado esperando.</span>';
   $("#clProx").hidden=!(A.eu.filas||[]).length;
   var el=$("#clLista"),top=el.scrollTop,v=visiveis();
-  if(!v.length){el.innerHTML='<div class="vazio">'+({fila:"Ninguém aguardando nas suas filas.",meus:"Você não tem chamados em atendimento.",equipe:"Ninguém em atendimento agora.",encerrados:S.encLido?"Nenhum chamado encerrado hoje.":"Carregando…"}[S.filtro])+(S.busca?"<br>Nada encontrado para a busca.":"")+'</div>';return;}
+  if(!v.length){el.innerHTML='<div class="vazio">'+({fila:"Ninguém aguardando nas suas filas.",andamento:A.pode("supervisor")?"Ninguém em atendimento agora.":"Você não tem chamados em atendimento.",encerrados:S.encLido?"Nenhum chamado encerrado hoje.":"Carregando…"}[S.filtro])+(S.busca?"<br>Nada encontrado para a busca.":"")+'</div>';return;}
   el.innerHTML=v.map(function(c){
     var t,cls="",tags='<span class="tag">'+esc(c.fila.nome)+'</span>';
     if(c.status==="na_fila"){t=A.dur(A.minEntre(c.entrou_fila_em));cls=corEspera(c);}
@@ -310,7 +320,7 @@ function cliqueInfo(e){var b=e.target.closest("[data-a]");if(!b)return;
 
 /* ---------- ações ---------- */
 async function depoisDeAgir(fechar){await carregarLista();if(fechar){S.sel=null;S.det=null;$("#cv").innerHTML='<div class="vazio" style="margin:auto">'+fechar+'</div>';$("#inf").innerHTML="";$("#cons").classList.remove("verCv","verInf");A.subHash("");}else await carregarDet(true);}
-async function assumir(){try{await A.acao("ca_assumir",{p_chamado:S.sel},"Chamado assumido. Ele está com você.");}catch(e){carregarLista();return;}S.filtro="meus";depoisDeAgir();}
+async function assumir(){try{await A.acao("ca_assumir",{p_chamado:S.sel},"Chamado assumido. Ele está com você.");}catch(e){carregarLista();return;}S.filtro="andamento";depoisDeAgir();}
 /* Igual ao WhatsApp: caixa vazia mostra o microfone; com texto, o botão de enviar. */
 function trocaMic(){var tx=$("#txMsg"),mic=$("#btMic"),bt=$("#btEnviar");if(!tx||!mic||!bt)return;var v=!tx.value.trim();mic.hidden=!v;bt.hidden=v;}
 async function enviar(){
