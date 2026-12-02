@@ -41,6 +41,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible,[tabindex]:focus-vi
 .bt[disabled]{opacity:.5;cursor:not-allowed}
 .pilula{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 14px;border-radius:var(--rp);border:0;background:rgba(255,255,255,.13);color:#fff;cursor:pointer;font-weight:600;white-space:nowrap}
 .pilula.ativa{background:#fff;color:#003D7C}
+.pilula .icSom{flex:none;opacity:.9}
+.pilula.mudo .icSom{opacity:.65}
 .pilula .n{background:var(--verm);color:#fff;border-radius:var(--rp);font-size:12px;min-width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
 
 /* ---------- cabeçalho ---------- */
@@ -118,7 +120,8 @@ h3{font-size:16px;margin:0 0 8px}
 .cons{display:grid;grid-template-columns:340px minmax(0,1fr) 300px;gap:14px;height:calc(100dvh - var(--htop) - 40px);min-height:520px}
 .cons>section{background:var(--card);border:1px solid var(--borda);border-radius:var(--r);display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .cl-top{padding:12px;border-bottom:1px solid var(--borda);display:flex;flex-direction:column;gap:8px}
-.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+/* Quebra linha em vez de rolar de lado: a rolagem horizontal escondia "Encerrados hoje" no computador. */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{flex:none;min-height:34px;padding:0 10px;border-radius:var(--rp);border:1px solid var(--borda);background:var(--card);cursor:pointer;font-weight:600;font-size:14px;color:var(--tx2);display:inline-flex;gap:6px;align-items:center}
 .chips button.ativa{background:var(--azul);color:#fff;border-color:var(--azul)}
 [data-theme=dark] .chips button.ativa{background:var(--azul2);border-color:var(--azul2)}
