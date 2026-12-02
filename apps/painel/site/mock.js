@@ -46,7 +46,7 @@ var UFS=["GO","MT","MS","MG","BA","TO","PR","SP","MA","PI"];
 for(var i=0;i<124;i++){var uf=pick(UFS);DB.equipes_venda.push({id:seq.equipes_venda++,codigo:"EV"+String(1000+i*7),descricao:"Equipe "+uf+" "+(i+1),uf:uf,canal:pick(["Revenda","Direto","Cooperativa"]),regiao:pick(["Centro-Oeste","Norte","Nordeste","Sudeste","Sul"]),ativa:true});}
 var usados={};
 for(i=0;i<434;i++){var n;do{n=nomePessoa();}while(usados[n]);usados[n]=1;
-  DB.solicitantes.push({id:uuid(),matricula:String(100000+Math.floor(rnd()*800000)),nome:n,email:emailDe(n),equipe_venda_id:pick(DB.equipes_venda).id,funcao:pesos({CTC:70,GERENTE:15,FATURISTA:15}),telefone:null,ativo:true,identificado_em:iso(AGORA-60*86400000)});}
+  DB.solicitantes.push({id:uuid(),matricula:String(100000+Math.floor(rnd()*800000)),nome:n,email:emailDe(n),equipe_venda_id:pick(DB.equipes_venda).id,cargo:pesos({CONSULTOR:70,GERENTE:12,FATURISTA:12,ESTOQUISTA:6}),telefone:null,ativo:true,identificado_em:iso(AGORA-60*86400000)});}
 /* perfis de login da prévia */
 var PERFIS={admin:{nome:"Marina Siqueira",papel:"admin",area:"PI",filas:["PI_RC","PI_OV","PI_TROCA_CENTRO"]},
   supervisor:{nome:"Paulo Teixeira",papel:"supervisor",area:"OC",filas:["OC_MODIFICACAO","OC_DATA_REMESSA"]},

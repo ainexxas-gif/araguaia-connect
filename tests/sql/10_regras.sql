@@ -14,9 +14,14 @@ begin perform set_config('role', 'postgres', true); perform set_config('request.
 do $$
 declare r text := ''; j jsonb; cid uuid; cid2 uuid; ok boolean; n int; ass_ov smallint; ass_rc smallint; fila_ov smallint; fila_mod smallint;
   at1 uuid; at2 uuid; adm uuid; e text; ass_mot smallint; ass_dr smallint;
-  procedure_ok text;
+  procedure_ok text; u_l77 int; u_v08 int; u_l71 int; u_v09 int; u_mat int;
 begin
   perform pg_temp.root();
+  select id into u_l77 from central_atendimento.equipes_venda where codigo = 'L77';
+  select id into u_v08 from central_atendimento.equipes_venda where codigo = 'V08';
+  select id into u_l71 from central_atendimento.equipes_venda where codigo = 'L71';
+  select id into u_v09 from central_atendimento.equipes_venda where codigo = 'V09';
+  select id into u_mat from central_atendimento.equipes_venda where codigo = 'MATRIZ';
   select id, fila_id into ass_ov, fila_ov from central_atendimento.assuntos where codigo = 'OV';
   select id into ass_rc from central_atendimento.assuntos where codigo = 'RC';
   select id into ass_mot from central_atendimento.assuntos where codigo = 'CAD_MOTORISTA';
@@ -43,13 +48,54 @@ begin
   begin delete from central_atendimento.chamados; r := r || '2b FALHOU; '; exception when insufficient_privilege then r := r || '2b ok; '; end;
   begin truncate central_atendimento.mensagens; r := r || '2c FALHOU; '; exception when insufficient_privilege then r := r || '2c ok; '; end;
 
-  -- 3. Identificação por matrícula
+  -- 3. Primeiro acesso: matrícula digitada + cargo + loja/regional (migração 11; sem public.employees)
   j := public.ca_sessao();
-  r := r || '3 ' || case when (j->>'precisa_identificar')::boolean then 'ok' else 'FALHOU' end || '; ';
-  begin perform public.ca_identificar('10002'); r := r || '3b FALHOU; '; exception when insufficient_privilege then r := r || '3b ok; '; end;
-  begin perform public.ca_identificar('99999'); r := r || '3c FALHOU; '; exception when foreign_key_violation then r := r || '3c ok; '; end;
-  j := public.ca_identificar('10001');
-  r := r || '3d ' || case when j->'solicitante'->>'matricula' = '10001' and j->'solicitante'->>'nome' = 'Fulano Teste' then 'ok' else 'FALHOU '||j::text end || '; ';
+  r := r || '3 ' || case when (j->>'precisa_identificar')::boolean and (j->>'precisa_cadastro')::boolean then 'ok' else 'FALHOU' end || '; ';
+  j := public.ca_unidades();
+  r := r || '3a ' || case when (select count(*) from jsonb_array_elements(j) x where x->>'tipo' = 'loja') = 2
+      and (select count(*) from jsonb_array_elements(j) x where x->>'tipo' = 'regional') = 1
+      and (select count(*) from jsonb_array_elements(j) x where x->>'tipo' = 'matriz') = 1
+      and not exists (select 1 from jsonb_array_elements(j) x where x->>'nome' in ('Redistribuição','Não atribuído'))
+      and exists (select 1 from jsonb_array_elements(j) x where x->>'nome' = 'Iporá' and x->>'codigo' = 'L77') then 'ok' else 'FALHOU '||j::text end || '; ';
+  begin perform public.ca_primeiro_acesso('12ab', 'CONSULTOR', u_l77); r := r || '3b FALHOU; ';
+  exception when check_violation then r := r || '3b ok; '; end;
+  begin perform public.ca_primeiro_acesso('10001', 'DIRETOR', u_l77); r := r || '3c FALHOU; ';
+  exception when check_violation then r := r || '3c ok; '; end;
+  begin perform public.ca_primeiro_acesso('10001', 'CONSULTOR', null); r := r || '3d FALHOU; ';
+  exception when check_violation then r := r || '3d ok; '; end;
+  begin perform public.ca_primeiro_acesso('10001', 'GERENTE', u_mat); r := r || '3e FALHOU; ';
+  exception when check_violation then r := r || '3e ok; '; end;
+  begin perform public.ca_primeiro_acesso('10001', 'CONSULTOR', u_v09); r := r || '3f FALHOU; ';
+  exception when check_violation then r := r || '3f ok; '; end;
+  begin perform public.ca_identificar('10001'); r := r || '3g FALHOU; '; exception when check_violation then r := r || '3g ok; '; end;
+  -- matrícula que nem existe em employees é aceita (a base de funcionários não é mais consultada)
+  j := public.ca_primeiro_acesso('777001', 'CONSULTOR', u_l77);
+  r := r || '3h ' || case when j->'solicitante'->>'matricula' = '777001' and j->'solicitante'->>'cargo' = 'CONSULTOR'
+      and j->'solicitante'->'equipe'->>'nome' = 'Iporá' and not (j->>'precisa_identificar')::boolean and j->'solicitante'->>'nome' = 'Fulano Teste'
+      then 'ok' else 'FALHOU '||j::text end || '; ';
+  -- cadastro completo não muda pelo app
+  j := public.ca_primeiro_acesso('777002', 'GERENTE', u_v08);
+  r := r || '3i ' || case when j->'solicitante'->>'matricula' = '777001' then 'ok' else 'FALHOU' end || '; ';
+  -- cadastro antigo sem cargo (matrícula errada) refaz o primeiro acesso e corrige a matrícula
+  perform pg_temp.root();
+  update central_atendimento.solicitantes set cargo = null where email = 'fulano.teste@araguaia.com.br';
+  perform pg_temp.como('fulano.teste@araguaia.com.br');
+  r := r || '3j ' || case when (public.ca_sessao()->>'precisa_identificar')::boolean then 'ok' else 'FALHOU' end || '; ';
+  j := public.ca_primeiro_acesso('10001', 'GERENTE', u_v08);
+  r := r || '3k ' || case when j->'solicitante'->>'matricula' = '10001' and j->'solicitante'->'equipe'->>'tipo' = 'regional' and j->'solicitante'->'equipe'->>'nome' = 'Sorriso' then 'ok' else 'FALHOU '||j::text end || '; ';
+  -- matrícula de outra pessoa é recusada; administrativo vai para a Matriz
+  perform pg_temp.como('maria.adm@araguaia.com.br');
+  begin perform public.ca_primeiro_acesso('10001', 'CONSULTOR', u_l77); r := r || '3l FALHOU; ';
+  exception when unique_violation then r := r || '3l ok; '; end;
+  j := public.ca_primeiro_acesso('555001', 'ADMINISTRATIVO', null);
+  r := r || '3m ' || case when j->'solicitante'->'equipe'->>'tipo' = 'matriz' and j->'solicitante'->>'cargo' = 'ADMINISTRATIVO' then 'ok' else 'FALHOU '||j::text end || '; ';
+  -- pré-cadastro do admin (matrícula sem e-mail) é ligado no primeiro acesso
+  perform pg_temp.root();
+  insert into central_atendimento.solicitantes(matricula, nome) values ('888001', 'Pré Cadastro');
+  perform pg_temp.como('pre.cadastro@araguaia.com.br');
+  j := public.ca_primeiro_acesso('888001', 'FATURISTA', u_l71);
+  r := r || '3n ' || case when j->'solicitante'->>'nome' = 'Pré Cadastro' and j->'solicitante'->>'cargo' = 'FATURISTA' then 'ok' else 'FALHOU '||j::text end || '; ';
+  perform pg_temp.como('fulano.teste@araguaia.com.br');
 
   -- 4. Menu traz 3 áreas com assuntos
   j := public.ca_menu();

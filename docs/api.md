@@ -8,8 +8,10 @@ Chamadas via `POST /rest/v1/rpc/<nome>` com o token do login Microsoft. Todas ex
 
 | Função | Argumentos | Devolve |
 |---|---|---|
-| `ca_sessao` | — | `{email, nome, solicitante, atendente, admin, precisa_identificar}` |
-| `ca_identificar` | `p_matricula text` | sessão |
+| `ca_sessao` | — | `{email, nome, solicitante {matricula, cargo, completo, equipe {id, codigo, nome, tipo, uf}}, atendente, admin, precisa_identificar, precisa_cadastro}` |
+| `ca_unidades` | — | `[{id, tipo: loja\|regional\|outra\|matriz, nome, uf, codigo}]` — lista suspensa do primeiro acesso |
+| `ca_primeiro_acesso` | `p_matricula text, p_cargo text, p_unidade int` | sessão. Cargo: `CONSULTOR`, `GERENTE`, `FATURISTA`, `ESTOQUISTA`, `ADMINISTRATIVO` (este vai sempre para a Matriz) |
+| `ca_identificar` | `p_matricula text` | aposentada na migração 11: só pede para atualizar o app |
 | `ca_menu` | — | `[área {id, codigo, nome, icone, cor, assuntos:[{id, nome, em_expediente, msg_fora_horario}]}]` |
 | `ca_iniciar` | `p_assunto smallint` | `{chamado, fluxo:{id, versao, definicao}}` (status `bot`) |
 | `ca_fluxo_simular` | `p_definicao jsonb, p_respostas jsonb` | `{respostas, resumo}` — valida no servidor sem gravar |

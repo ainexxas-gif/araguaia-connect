@@ -29,7 +29,7 @@ erDiagram
 |---|---|---|
 | `areas` | Planejamento Integrado, Operações Comerciais, Serviço ao Cliente (e novos setores) | `codigo` (PI, OC, SAC), `ordem`, `ativa` |
 | `equipes_venda` | 155 equipes vigentes copiadas do cadastro comercial | `codigo` = `equipe_vendas` |
-| `solicitantes` | consultores | `matricula` (única), `email` (ligado no 1º login), `equipe_venda_id`, `funcao` |
+| `solicitantes` | quem pede atendimento | `matricula` (única, digitada no 1º acesso), `email` (do login), `cargo`, `equipe_venda_id` (loja/regional; `MATRIZ` para administrativo); `funcao` é legado |
 | `atendentes` | quem atende | `email`, `papel` (atendente/supervisor/admin), `presenca` (online/pausa/offline), `capacidade` |
 | `filas` | destino dos chamados | `area_id`, `distribuicao` (automatica/manual), `sla_espera_min`, `sla_atendimento_min`, `msg_fora_horario` |
 | `fila_atendentes` | quem atende cada fila | `prioridade` (1 recebe primeiro) |
@@ -66,8 +66,8 @@ desistência por etapa (fluxo, fila, atendimento); nota média; fora do expedien
 1. **"Schema log-inov"**: não existe um schema com esse nome. Entendi como o projeto Supabase da
    Logística e Inovação (Araguaia MC) e criei um schema próprio, `central_atendimento`, como nas outras aplicações.
 2. **Login**: todos os consultores têm conta Microsoft `@araguaia.com.br`. Se houver consultor sem conta, precisamos de outro login.
-3. **Matrícula**: `public.employees.employee_id` é a matrícula do consultor. Quem não estiver lá precisa ser pré-cadastrado pelo admin.
-4. **Equipe de venda** do consultor: não há ligação matrícula → equipe no banco; fica nula até o admin preencher ou até ligarmos a uma fonte.
+3. **Matrícula**: ~~`public.employees.employee_id`~~ — desde 02/12/2026 a matrícula é digitada pela própria pessoa no primeiro acesso (a base de funcionários tinha matrículas erradas).
+4. **Loja ou regional**: escolhida pela pessoa no primeiro acesso, numa lista tirada de `equipes_venda`; administrativo fica na Matriz.
 5. **Filas**: uma por assunto (9). O BLiP tem 21 filas; os nomes não estão no documento.
 6. **Horários**: seg a sex 07:30–18:00, sábado 08:00–12:00.
 7. **Perguntas e formatos** dos fluxos (nº da OV/RC com 6–12 dígitos, centro com 4 caracteres, placa Mercosul, CPF do motorista) são uma primeira versão para cada área revisar.
