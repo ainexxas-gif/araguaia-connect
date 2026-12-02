@@ -10,6 +10,8 @@ var PAPEIS=[["atendente","Atendente"],["supervisor","Supervisor"],["admin","Admi
 var DOCS=[["","Nenhum"],["RC","RC"],["OV","OV"],["PEDIDO","Pedido"],["NF","NF"],["REMESSA","Remessa"],["OUTRO","Outro"]];
 var ICONES=[["documento","Documento"],["calendario","Calendário"],["caminhao","Caminhão"],["setas","Setas"],["lapis","Lápis"],["pin","Local"],["recibo","Recibo"],["etiqueta","Etiqueta"],["balao","Balão"]];
 var FUNCOES=[["CTC","CTC"],["GERENTE","Gerente"],["FATURISTA","Faturista"],["OUTRO","Outro"]];
+/* Cargo informado pela própria pessoa no primeiro acesso (migração 11). funcao fica só como legado. */
+var CARGOS=[["CONSULTOR","Consultor"],["GERENTE","Gerente"],["FATURISTA","Faturista"],["ESTOQUISTA","Estoquista"],["ADMINISTRATIVO","Administrativo"]];
 function L(t){return S.d[t]||[];}
 function porId(t,id){return L(t).find(function(x){return x.id===id;});}
 function nomeDe(t,id){var x=porId(t,id);return x?x.nome:"—";}
@@ -123,17 +125,17 @@ var ENT={
     ler:function(m){return {data:val(m,"data"),descricao:val(m,"descricao"),fila_id:val(m,"fila_id")?+val(m,"fila_id"):null};}},
   solicitantes:{nome:"Consultores",ent:"solicitantes",limite:300,
     cols:[["Matrícula",function(r){return '<span class="id">'+esc(r.matricula)+'</span>';}],["Nome",function(r){return '<b>'+esc(r.nome)+'</b><div class="sub">'+esc(r.email||"ainda não entrou no app")+'</div>';}],
-      ["Função",function(r){return esc((FUNCOES.find(function(f){return f[0]===r.funcao;})||["",r.funcao||"—"])[1]);}],
-      ["Equipe de venda",function(r){var e=porId("equipes_venda",r.equipe_venda_id);return e?esc(e.codigo)+'<div class="sub">'+esc(e.descricao||"")+'</div>':'<span class="tag at">Sem equipe</span>';}],
+      ["Cargo",function(r){var c=CARGOS.find(function(f){return f[0]===r.cargo;});return c?esc(c[1]):'<span class="tag at">Falta o 1º acesso</span>';}],
+      ["Loja ou regional",function(r){var e=porId("equipes_venda",r.equipe_venda_id);return e?esc(e.descricao||e.codigo)+'<div class="sub">'+esc(e.codigo)+'</div>':'<span class="tag at">Sem loja</span>';}],
       ["Situação",function(r){return ativoTag(r.ativo);}]],
-    form:function(r){return '<div class="grid2">'+campo("matricula","Matrícula",r.matricula,{obr:1,ajuda:r.id?"":"Pré-cadastro: quando o consultor entrar com a conta Microsoft e informar esta matrícula, os dois são ligados."})+campo("nome","Nome",r.nome,{obr:1})+'</div>'+
-      '<div class="grid2">'+sel("funcao","Função",r.funcao||"",[["","Não informada"]].concat(FUNCOES))+
-      '<div class="fg"><label for="c_equipe">Equipe de venda</label><input id="c_equipe" data-campo="equipe" list="dlEquipes" value="'+esc((porId("equipes_venda",r.equipe_venda_id)||{}).codigo||"")+'" placeholder="Digite o código ou o nome"><datalist id="dlEquipes">'+
+    form:function(r){return '<div class="grid2">'+campo("matricula","Matrícula",r.matricula,{obr:1,ajuda:r.id?"Quem ainda não tem cargo refaz o primeiro acesso no app e pode corrigir a matrícula.":"Pré-cadastro: quando a pessoa entrar com a conta Microsoft e informar esta matrícula, os dois são ligados."})+campo("nome","Nome",r.nome,{obr:1})+'</div>'+
+      '<div class="grid2">'+sel("cargo","Cargo",r.cargo||"",[["","Ainda não informado"]].concat(CARGOS))+
+      '<div class="fg"><label for="c_equipe">Loja ou regional</label><input id="c_equipe" data-campo="equipe" list="dlEquipes" value="'+esc((porId("equipes_venda",r.equipe_venda_id)||{}).codigo||"")+'" placeholder="Digite o código ou o nome"><datalist id="dlEquipes">'+
         L("equipes_venda").filter(function(e){return e.ativa!==false;}).map(function(e){return '<option value="'+esc(e.codigo)+'">'+esc(e.descricao||"")+'</option>';}).join("")+'</datalist></div></div>'+
       (r.email?'<p class="ajuda">Conta ligada: '+esc(r.email)+'</p>':"")+simNao("ativo","Pode usar o app",r.ativo!==false);},
     ler:function(m){var cod=val(m,"equipe"),e=L("equipes_venda").find(function(x){return A.norm(x.codigo)===A.norm(cod);});
-      return {matricula:val(m,"matricula"),nome:val(m,"nome"),funcao:val(m,"funcao")||null,equipe_venda_id:e?e.id:null,ativo:sn(m,"ativo")};},
-    validar:function(m){var cod=val(m,"equipe");if(cod&&!L("equipes_venda").some(function(x){return A.norm(x.codigo)===A.norm(cod);}))return "Equipe de venda não encontrada. Escolha uma da lista.";
+      return {matricula:val(m,"matricula"),nome:val(m,"nome"),cargo:val(m,"cargo")||null,equipe_venda_id:e?e.id:null,ativo:sn(m,"ativo")};},
+    validar:function(m){var cod=val(m,"equipe");if(cod&&!L("equipes_venda").some(function(x){return A.norm(x.codigo)===A.norm(cod);}))return "Loja ou regional não encontrada. Escolha uma da lista.";
       return /^[0-9A-Za-z]{3,20}$/.test(val(m,"matricula"))?null:"A matrícula tem de 3 a 20 letras ou números.";}},
   config:{nome:"Parâmetros",ent:"config",chave:"chave",
     cols:[["Parâmetro",function(r){return '<b>'+esc(r.descricao||r.chave)+'</b><div class="sub id">'+esc(r.chave)+'</div>';}],["Valor",function(r){return esc(typeof r.valor==="string"?r.valor:JSON.stringify(r.valor));},"num"]],

@@ -121,7 +121,11 @@
     },
     retornoLogin: lerRetornoLogin,
     sessao: async function () { if (!lerSess()) return null; return rpc("ca_sessao", {}); },
-    identificar: function (matricula) { return rpc("ca_identificar", { p_matricula: String(matricula || "").trim() }); },
+    /* Primeiro acesso: lista suspensa de lojas/regionais e gravação do cadastro (migração 11). */
+    unidades: function () { return rpc("ca_unidades", {}); },
+    primeiroAcesso: function (matricula, cargo, unidade) {
+      return rpc("ca_primeiro_acesso", { p_matricula: String(matricula || "").trim(), p_cargo: cargo, p_unidade: unidade == null ? null : Number(unidade) });
+    },
     sair: async function () {
       try { var tk = sess && sess.access_token; if (tk) await fetch(URL_ + "/auth/v1/logout", { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + tk } }); } catch (e) { /* ok */ }
       gravarSess(null);

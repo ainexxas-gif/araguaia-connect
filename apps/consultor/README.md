@@ -1,6 +1,6 @@
 # Araguaia Connect · app do consultor (PWA)
 
-App de celular do consultor: entra com a conta Microsoft da Araguaia, informa a matrícula uma vez,
+App de celular do consultor: entra com a conta Microsoft da Araguaia, no primeiro acesso informa matrícula, cargo e loja/regional,
 escolhe a área e o assunto (ou busca por palavra), responde as perguntas do fluxo com validação na hora,
 confere o resumo, envia e acompanha a fila (posição e espera estimada), conversa com o atendente em tempo
 real (checks de lida, "digitando…") e avalia de 1 a 5 no encerramento. Pode ser instalado na tela inicial
@@ -36,12 +36,12 @@ A prévia lê os fluxos de `supabase/migrations/*carga_inicial*.sql`, então as 
 
 ```bash
 (cd public && python3 -m http.server 8765) &
-node tests/teste_fluxo.js     # 114 checagens: fluxo completo, validações, layout, fonte mínima, toque, console, rede
+node tests/teste_fluxo.js     # 172 checagens: fluxo completo, validações, layout, fonte mínima, toque, console, rede
 ```
 
 ## Decisões e suposições [a validar]
 
-- Login: SSO Microsoft (provedor azure do Supabase) e matrícula na primeira entrada (`ca_identificar`).
+- Login: SSO Microsoft (provedor azure do Supabase). No primeiro acesso: matrícula, cargo e loja/regional (`ca_unidades`, `ca_primeiro_acesso`).
   A URL do site publicado precisa estar em Supabase Auth > URL Configuration > Redirect URLs.
 - Tempo real: `postgres_changes` em `mensagens` e `chamados` + broadcast `digitando` no canal `ca-chamado-<id>`.
   Plano B: consulta leve a cada 15 s se o WebSocket cair.

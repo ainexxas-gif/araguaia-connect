@@ -42,10 +42,23 @@
       <p class="campo-erro" id="err-ms" role="alert"></p>
     </div>
     <form id="form-mat" class="login-form" novalidate hidden>
-      <p class="login-passo">Falta só um passo, <strong id="mat-nome"></strong>. Informe sua matrícula para a Central saber quem você é e qual a sua equipe de venda. É só desta vez.</p>
+      <p class="login-passo">Primeiro acesso, <strong id="mat-nome"></strong>. Conte para a Central quem você é e onde trabalha, para cada pedido chegar à pessoa certa. É só desta vez.</p>
       <label for="in-matricula">Matrícula</label>
-      <input id="in-matricula" name="matricula" inputmode="numeric" autocomplete="off" enterkeyhint="go" maxlength="20" placeholder="Ex.: 104523">
+      <input id="in-matricula" name="matricula" inputmode="numeric" autocomplete="off" enterkeyhint="next" maxlength="20" placeholder="Ex.: 104523">
       <div class="campo-erro" id="err-matricula" role="alert"></div>
+      <div class="rotulo" id="rot-cargo">Cargo</div>
+      <div class="opcoes-cargo" id="op-cargo" role="radiogroup" aria-labelledby="rot-cargo">
+        <button type="button" class="op-cargo" role="radio" aria-checked="false" data-cargo="CONSULTOR">Consultor</button>
+        <button type="button" class="op-cargo" role="radio" aria-checked="false" data-cargo="GERENTE">Gerente</button>
+        <button type="button" class="op-cargo" role="radio" aria-checked="false" data-cargo="FATURISTA">Faturista</button>
+        <button type="button" class="op-cargo" role="radio" aria-checked="false" data-cargo="ESTOQUISTA">Estoquista</button>
+        <button type="button" class="op-cargo op-largo" role="radio" aria-checked="false" data-cargo="ADMINISTRATIVO">Administrativo</button>
+      </div>
+      <div class="campo-erro" id="err-cargo" role="alert"></div>
+      <label for="in-unidade" id="rot-unidade">Loja ou regional</label>
+      <select id="in-unidade" name="unidade"><option value="">Carregando a lista…</option></select>
+      <div class="unidade-fixa" id="unidade-matriz" hidden><strong>Matriz</strong><span>Quem é do administrativo fica ligado à Matriz.</span></div>
+      <div class="campo-erro" id="err-unidade" role="alert"></div>
       <button type="submit" class="btn btn-prim btn-largo" id="btn-mat">Continuar</button>
       <button type="button" class="link" id="btn-mat-sair">Entrar com outra conta</button>
     </form>

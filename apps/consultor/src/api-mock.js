@@ -4,7 +4,7 @@
    Dados fictícios, gravados só neste navegador. */
 (function (g) {
   "use strict";
-  var CHAVE = "ld_mock_v4";
+  var CHAVE = "ld_mock_v5";
   var arquivosMock = {};
   var M = g.Motor;
   var FLUXOS = g.FLUXOS_PREVIA || {};
@@ -70,7 +70,7 @@
   }
 
   function semente() {
-    mem = { seq: 0, prot: 40, chamados: [], sessao: null, matricula: null };
+    mem = { seq: 0, prot: 40, chamados: [], sessao: null, cadastro: null };
     var base = Date.now() - 26 * 3600 * 1000;
     function iso(ms) { return new Date(ms).toISOString(); }
     function feito(sid, resp, ms, nota, docNum, falas) {
@@ -143,12 +143,20 @@
     if (!comMsgs) delete o.mensagens;
     return o;
   }
+  /* Lojas e regionais de exemplo (no site real vêm de ca_unidades). */
+  var UNIDADES = [
+    { id: 11, tipo: "loja", nome: "Iporá", uf: "GO", codigo: "L77" }, { id: 12, tipo: "loja", nome: "Rio Verde", uf: "GO", codigo: "L45" },
+    { id: 13, tipo: "loja", nome: "Sinop", uf: "MT", codigo: "L34" }, { id: 14, tipo: "loja", nome: "Sobradinho", uf: "DF", codigo: "L17" },
+    { id: 21, tipo: "regional", nome: "Anápolis", uf: "GO", codigo: "V05" }, { id: 22, tipo: "regional", nome: "Sorriso", uf: "MT", codigo: "V08" },
+    { id: 31, tipo: "outra", nome: "Grandes Contas Rio Verde", uf: "GO", codigo: "V17" },
+    { id: 99, tipo: "matriz", nome: "Matriz", uf: "GO", codigo: "MATRIZ" }
+  ];
   function sessaoJson() {
-    var d = db();
+    var d = db(), c = d.cadastro, u = c && UNIDADES.filter(function (x) { return x.id === c.unidade; })[0];
     return { email: "consultor.exemplo@araguaia.com.br", nome: "Consultor Exemplo",
-      solicitante: d.matricula ? { id: "s1", matricula: d.matricula, nome: "Consultor Exemplo", funcao: "Consultor técnico de vendas",
-        equipe: { id: 1, codigo: "EV214", descricao: "Rio Verde (GO)" } } : null,
-      atendente: null, admin: false, precisa_identificar: !d.matricula };
+      solicitante: c ? { id: "s1", matricula: c.matricula, nome: "Consultor Exemplo", cargo: c.cargo, completo: true,
+        equipe: { id: u.id, codigo: u.codigo, descricao: u.nome, nome: u.nome, tipo: u.tipo, uf: u.uf } } : null,
+      atendente: null, admin: false, precisa_identificar: !c, precisa_cadastro: !c };
   }
 
   var API = {
@@ -156,15 +164,19 @@
     /* Na prévia o botão Microsoft só simula o login. */
     entrarMicrosoft: async function () { await espera(200); db().sessao = { email: "consultor.exemplo@araguaia.com.br" }; gravar(); return true; },
     sessao: async function () { return db().sessao ? sessaoJson() : null; },
-    identificar: async function (matricula) {
+    unidades: async function () { exige(); await espera(150); return clone(UNIDADES); },
+    primeiroAcesso: async function (matricula, cargo, unidade) {
       exige(); await espera(250);
       var m = String(matricula || "").trim();
-      if (!/^[0-9A-Za-z]{3,20}$/.test(m)) throw erro("Informe a sua matrícula (só números).", "23514");
-      if (m === "000") throw erro("Matrícula " + m + " não encontrada. Confira o número ou fale com a administração da Central.", "23503");
-      db().matricula = m; gravar();
+      if (!/^[0-9]{3,20}$/.test(m)) throw erro("Informe a sua matrícula (só números, de 3 a 20 dígitos).", "23514");
+      if (["CONSULTOR", "GERENTE", "FATURISTA", "ESTOQUISTA", "ADMINISTRATIVO"].indexOf(cargo) < 0) throw erro("Escolha o seu cargo.", "23514");
+      if (m === "000") throw erro("A matrícula " + m + " já está ligada a outra pessoa. Confira o número ou fale com a administração da Central.", "23505");
+      if (cargo === "ADMINISTRATIVO") unidade = 99;
+      else if (!UNIDADES.some(function (x) { return x.id === unidade && x.tipo !== "matriz"; })) throw erro("Escolha a sua loja ou regional na lista.", "23514");
+      db().cadastro = { matricula: m, cargo: cargo, unidade: unidade }; gravar();
       return sessaoJson();
     },
-    sair: async function () { var d = db(); d.sessao = null; d.matricula = null; gravar(); },
+    sair: async function () { var d = db(); d.sessao = null; d.cadastro = null; gravar(); },
     menu: async function () {
       exige();
       var exp = emExpediente();

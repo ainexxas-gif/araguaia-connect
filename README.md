@@ -28,8 +28,11 @@ docs/                  modelo de dados, API (funções ca_*) e formato dos fluxo
 
 ## Regras de negócio (resumo)
 
-- **Identificação**: na primeira entrada o consultor informa a matrícula; ela é ligada ao e-mail do login.
-  Matrícula nova é aceita se existir em `public.employees` com o mesmo e-mail.
+- **Primeiro acesso** (migração 11, 02/12/2026): a pessoa entra com a conta Microsoft (o e-mail vem do token) e
+  informa matrícula (digitada, só números), cargo (consultor, gerente, faturista, estoquista ou administrativo) e
+  loja ou regional numa lista suspensa (`ca_unidades`, tirada de `equipes_venda` sem as duplicatas do cadastro
+  comercial). Administrativo fica ligado à **Matriz**. `public.employees` não é mais consultada (matrículas erradas).
+  Quem entrou antes e não tem cargo refaz o primeiro acesso e pode corrigir a matrícula; depois disso, troca só pelo painel.
 - **Chamado**: nasce em `bot` ao abrir o assunto; vai para `na_fila` quando as respostas passam na validação
   do servidor; a distribuição automática entrega ao atendente online da fila com menor carga (capacidade por atendente).
 - **Status**: `bot → na_fila → em_atendimento ⇄ aguardando_solicitante → encerrado`, ou `desistiu` em qualquer etapa.
@@ -51,6 +54,8 @@ docs/                  modelo de dados, API (funções ca_*) e formato dos fluxo
   só service_role). Com isso `ca_identificar` aceita qualquer matrícula do cadastro com o mesmo e-mail, sem
   pré-cadastro. A branch não tem `public.sales_team_mappings`; as equipes foram copiadas da produção.
   A cópia não se atualiza sozinha: funcionário novo na produção precisa ser copiado de novo ou cadastrado no painel.
+- 02/12/2026: migração 11 (`central_11_primeiro_acesso`) aplicada no log-inov. `ca_identificar` virou aviso de
+  "atualize o app"; o app usa `ca_unidades` e `ca_primeiro_acesso`.
 - A produção do Araguaia MC não deve ter nada da Central (limpeza em `remover_da_producao_araguaia_mc.sql`, na pasta do projeto).
 - Próximo passo: cadastrar atendentes e consultores pelo painel ou por `ca_admin_salvar`.
 

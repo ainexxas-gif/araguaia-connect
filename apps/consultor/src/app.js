@@ -62,31 +62,83 @@
     $("tela-login").hidden = false; $("hdr").hidden = true; $("corpo").hidden = true; $("faixa-previa").hidden = REAL;
     $("etapa-ms").hidden = etapa !== "ms"; $("form-mat").hidden = etapa !== "mat";
     $("err-ms").textContent = etapa === "ms" ? (msg || "") : "";
-    $("err-matricula").textContent = etapa === "mat" ? (msg || "") : "";
-    if (etapa === "mat") { $("mat-nome").textContent = primeiroNome() || "consultor"; setTimeout(function () { $("in-matricula").focus(); }, 30); }
+    ["err-matricula", "err-cargo", "err-unidade"].forEach(function (id) { $(id).textContent = ""; });
+    if (etapa === "mat") {
+      $("err-matricula").textContent = msg || "";
+      $("mat-nome").textContent = primeiroNome() || "tudo bem";
+      carregarUnidades();
+      setTimeout(function () { $("in-matricula").focus(); }, 30);
+    }
   }
+
+  /* ---------- Primeiro acesso: matrícula, cargo e loja/regional (administrativo = Matriz) ---------- */
+  var cargoSel = "", unidades = null;
+  var GRUPOS = [["loja", "Lojas"], ["regional", "Regionais"], ["outra", "Outras equipes de venda"]];
+  async function carregarUnidades() {
+    if (unidades) return;
+    var sel = $("in-unidade");
+    try { unidades = await api.unidades(); }
+    catch (e) { sel.innerHTML = '<option value="">Não foi possível carregar a lista</option>'; $("err-unidade").textContent = e.message; return; }
+    var atual = eu() && eu().equipe && eu().equipe.tipo !== "matriz" ? eu().equipe.id : "";
+    sel.innerHTML = '<option value="">Escolha a sua loja ou regional</option>' + GRUPOS.map(function (g) {
+      var l = unidades.filter(function (u) { return u.tipo === g[0]; });
+      return l.length ? '<optgroup label="' + g[1] + '">' + l.map(function (u) {
+        return '<option value="' + u.id + '"' + (u.id === atual ? " selected" : "") + ">" + esc(u.nome) + (u.uf ? " (" + esc(u.uf) + ")" : "") + "</option>";
+      }).join("") + "</optgroup>" : "";
+    }).join("");
+  }
+  function escolherCargo(c) {
+    cargoSel = c;
+    document.querySelectorAll("#op-cargo .op-cargo").forEach(function (b) {
+      var on = b.getAttribute("data-cargo") === c; b.classList.toggle("sel", on); b.setAttribute("aria-checked", on ? "true" : "false");
+    });
+    $("op-cargo").classList.remove("invalido"); $("err-cargo").textContent = "";
+    var adm = c === "ADMINISTRATIVO";
+    $("in-unidade").hidden = adm; $("unidade-matriz").hidden = !adm;
+    $("rot-unidade").textContent = adm ? "Local de trabalho" : "Loja ou regional";
+    if (adm) { $("in-unidade").classList.remove("invalido"); $("err-unidade").textContent = ""; }
+  }
+  $("op-cargo").addEventListener("click", function (e) {
+    var b = e.target.closest(".op-cargo"); if (b) escolherCargo(b.getAttribute("data-cargo"));
+  });
+  $("in-unidade").addEventListener("change", function () { this.classList.remove("invalido"); $("err-unidade").textContent = ""; });
+  function nomeUnidade(e) {
+    if (!e) return "";
+    return e.tipo === "loja" ? "Loja " + e.nome : e.tipo === "regional" ? "Regional " + e.nome : (e.nome || e.descricao || e.codigo);
+  }
+  var CARGOS = { CONSULTOR: "Consultor", GERENTE: "Gerente", FATURISTA: "Faturista", ESTOQUISTA: "Estoquista", ADMINISTRATIVO: "Administrativo" };
   $("btn-ms").addEventListener("click", async function () {
     this.disabled = true; this.lastChild.textContent = "Abrindo o login…";
     try { await api.entrarMicrosoft(); await comecar(); }
     catch (e) { $("err-ms").textContent = e.message; }
     finally { this.disabled = false; this.lastChild.textContent = "Entrar com a conta Araguaia"; }
   });
-  $("in-matricula").addEventListener("input", function (e) { e.target.value = e.target.value.replace(/[^0-9A-Za-z]/g, "").slice(0, 20); });
+  $("in-matricula").addEventListener("input", function (e) { e.target.value = e.target.value.replace(/[^0-9]/g, "").slice(0, 20); });
   $("form-mat").addEventListener("submit", async function (e) {
     e.preventDefault();
-    var m = $("in-matricula").value.trim();
+    var m = $("in-matricula").value.trim(), un = $("in-unidade").value, erro = null;
     $("in-matricula").classList.remove("invalido");
-    if (m.length < 3) { $("err-matricula").textContent = "Informe a sua matrícula (só números)."; $("in-matricula").classList.add("invalido"); return; }
-    var b = $("btn-mat"); b.disabled = true; b.textContent = "Conferindo…";
-    try { S.sessao = await api.identificar(m); await entrarNoApp(); }
-    catch (er) { if (er.codigo === "28000") return falha(er); $("err-matricula").textContent = er.message; $("in-matricula").classList.add("invalido"); }
+    ["err-matricula", "err-cargo", "err-unidade"].forEach(function (id) { $(id).textContent = ""; });
+    if (m.length < 3) { $("err-matricula").textContent = "Informe a sua matrícula (só números)."; $("in-matricula").classList.add("invalido"); erro = erro || $("in-matricula"); }
+    if (!cargoSel) { $("err-cargo").textContent = "Escolha o seu cargo."; $("op-cargo").classList.add("invalido"); erro = erro || $("op-cargo").firstElementChild; }
+    else if (cargoSel !== "ADMINISTRATIVO" && !un) { $("err-unidade").textContent = "Escolha a sua loja ou regional."; $("in-unidade").classList.add("invalido"); erro = erro || $("in-unidade"); }
+    if (erro) { erro.focus(); return; }
+    var b = $("btn-mat"); b.disabled = true; b.textContent = "Gravando…";
+    try { S.sessao = await api.primeiroAcesso(m, cargoSel, cargoSel === "ADMINISTRATIVO" ? null : Number(un)); await entrarNoApp(); }
+    catch (er) {
+      if (er.codigo === "28000") return falha(er);
+      var campo = /cargo/i.test(er.message) ? "cargo" : /loja|regional/i.test(er.message) ? "unidade" : "matricula";
+      $("err-" + campo).textContent = er.message;
+      if (campo === "matricula") { $("in-matricula").classList.add("invalido"); $("in-matricula").focus(); }
+    }
     finally { b.disabled = false; b.textContent = "Continuar"; }
   });
   $("btn-mat-sair").addEventListener("click", async function () { await api.sair(); encerrarSessao(); });
   $("btn-sair").addEventListener("click", async function () { await api.sair(); encerrarSessao(); });
   function encerrarSessao(msg) {
     if (S.desassinar) S.desassinar(); S.desassinar = null;
-    S.sessao = null; S.conv = null; S.bot = null; S.lista = [];
+    S.sessao = null; S.conv = null; S.bot = null; S.lista = []; unidades = null;
+    $("in-matricula").value = ""; escolherCargo("");
     if (NAV_INTERNA) rotaInterna = ""; else history.replaceState(null, "", location.pathname + location.search);
     mostrarLogin("ms", msg);
   }
@@ -94,15 +146,16 @@
   async function comecar() {
     try { S.sessao = await api.sessao(); } catch (e) { S.sessao = null; if (e.codigo !== "28000") { mostrarLogin("ms", e.message); return; } }
     if (!S.sessao) { mostrarLogin("ms"); return; }
-    // Sem matrícula ligada ao login (inclusive quem também é atendente): pede a matrícula.
-    if (S.sessao.precisa_identificar || !S.sessao.solicitante) { mostrarLogin("mat"); return; }
+    // Primeiro acesso (ou cadastro antigo sem cargo/loja), inclusive quem também é atendente.
+    if (S.sessao.precisa_cadastro || S.sessao.precisa_identificar || !S.sessao.solicitante) { mostrarLogin("mat"); return; }
     await entrarNoApp();
   }
   async function entrarNoApp() {
     var s = eu();
     $("tela-login").hidden = true; $("hdr").hidden = false; $("corpo").hidden = false;
     $("faixa-previa").hidden = REAL;
-    $("hdr-ctx").textContent = s.nome + " · Matrícula " + s.matricula + (s.equipe ? " · " + s.equipe.codigo + (s.equipe.descricao ? " " + s.equipe.descricao : "") : "");
+    $("hdr-ctx").textContent = s.nome + " · Matrícula " + s.matricula + (s.equipe ? " · " + nomeUnidade(s.equipe) : "");
+    $("hdr-ctx").title = [s.nome, "Matrícula " + s.matricula, CARGOS[s.cargo] || "", nomeUnidade(s.equipe)].filter(Boolean).join(" · ");
     try { S.menu = await api.menu(); } catch (e) { falha(e); return; }
     if (api.assinarLista) api.assinarLista(function () { carregarLista(); });
     await carregarLista();

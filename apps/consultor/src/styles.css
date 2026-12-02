@@ -311,3 +311,18 @@ body.ocupado{cursor:progress}
 .anexo-arq:hover{border-color:#1A8CFF}
 .anexo-ic{flex:0 0 auto;width:40px;height:40px;border-radius:8px;background:#003D7C;color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
 .anexo-nome{font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
+/* ---------- Primeiro acesso: cargo e loja/regional ---------- */
+.login-form>.rotulo{font-weight:700;font-size:13px;color:var(--tx2);margin:8px 0 6px}
+.opcoes-cargo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.op-cargo{min-height:46px;border:1px solid var(--borda);border-radius:10px;background:var(--card);color:var(--tx);font-weight:700;font-size:15px;padding:0 10px}
+.op-cargo:hover{border-color:var(--azul2)}
+.op-cargo.sel{background:#003D7C;border-color:#003D7C;color:#fff}
+.op-largo{grid-column:1 / -1}
+.opcoes-cargo.invalido .op-cargo{border-color:#B3261E}
+.login-form>select{height:48px;border:1px solid var(--borda);border-radius:10px;padding:0 12px;background:var(--card);color:var(--tx);font:inherit;font-size:16px;width:100%}
+.login-form>select.invalido{border-color:#B3261E}
+.unidade-fixa{display:flex;flex-direction:column;gap:2px;border:1px solid var(--borda);background:var(--card2);border-radius:10px;padding:10px 14px}
+.unidade-fixa strong{font-size:16px;color:var(--azul)}
+.unidade-fixa span{font-size:13px;color:var(--tx2)}
+.login-form>.campo-erro{min-height:0}
