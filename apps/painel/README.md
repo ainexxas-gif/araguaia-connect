@@ -8,6 +8,7 @@ Fala só com as funções `public.ca_*` do Supabase (ver `docs/api.md`), com o l
 | Aba | Papel mínimo | O que faz |
 |---|---|---|
 | Atendimento | atendente | fila, assumir, responder, pedir informação, nota interna, repassar, transferir, devolver, encerrar com resultado e nº do documento |
+| Histórico | quem tem área liberada (admin: todas) | atendimentos antigos com filtros (período, área, assunto, atendente, situação, resultado, avaliação, busca por protocolo, consultor, matrícula, nº do documento ou palavra da conversa), conversa completa só leitura, Excel do recorte |
 | Indicadores | supervisor | espera × atendimento, resolvido no 1º contato, picos por hora, desistência, avaliações, exportação em CSV |
 | Fluxos | admin | perguntas do assistente por assunto, desvios conforme a resposta, simulador, publicar e voltar versão |
 | Cadastros | admin | filas e horários, assuntos, atendentes, áreas, respostas rápidas, feriados, consultores, parâmetros |
@@ -45,6 +46,7 @@ Os cadastros e fluxos da prévia saem da migração de carga inicial; atendentes
 ## Arquivos
 
 - `site/` fonte: `index.html`, `styles.css`, `app.js` (base), `console.js`, `cadastros.js`, `fluxos.js`, `indicadores.js`, `iniciar.js`
+- `site/historico.js` aba Histórico (só leitura; as áreas de cada pessoa vêm de `ca_historico_contexto` e são liberadas em Cadastros › Atendentes)
 - `site/avisos.js` tempo real (Realtime do Supabase, respeita o RLS), som, título piscando e notificação quando chega atendimento ou mensagem; botão 🔔 no topo liga/desliga o som neste navegador
 - `site/motor.js` definição única dos indicadores (mesmas regras de `ca_indicadores`)
 - `site/fluxo_motor.js` cópia em JS de `validar_definicao` / `validar_respostas`, usada no simulador; o servidor confere antes de publicar

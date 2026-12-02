@@ -66,6 +66,7 @@ docs/                  modelo de dados, API (funções ca_*) e formato dos fluxo
 psql -f tests/sql/00_stub_supabase.sql
 for f in supabase/migrations/*.sql; do psql -1 -v ON_ERROR_STOP=1 -f "$f"; done   # -1: as migrações usam "set local"
 psql -f tests/sql/10_regras.sql   # termina com "RESULTADO: 1 ok; 1b ok; ..." e desfaz tudo
+psql -f tests/sql/20_historico.sql   # quem vê o quê na aba Histórico (migração 12)
 ```
 
 ## Pontos a validar (primeira versão)

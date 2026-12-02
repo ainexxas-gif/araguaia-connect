@@ -88,3 +88,18 @@ Perguntas de fluxo com `campo: "arquivo"`: o app sobe o arquivo durante o fluxo 
 mensagem. Gravação e tocador ficam em `compartilhado/voz.js`, copiado pelos dois `montar.py` (fonte única).
 O iPhone grava `audio/mp4` (AAC); Chrome/Android grava `audio/mp4` nas versões novas ou `audio/webm` (Opus).
 Colar imagem (Ctrl+V ou "Colar" no celular) na caixa de mensagem envia como anexo, com nome `print-AAAAMMDDhhmmss.png`.
+
+## Histórico de atendimentos (migração 12)
+
+Aba do painel para consultar atendimentos antigos. **Quem vê o quê é decidido no banco**: tabela
+`historico_acesso (atendente_id, area_id)`, editada só pela administração (Cadastros › Atendentes, via
+`ca_admin_salvar` / `ca_admin_remover` com a entidade `historico_acesso`). Administrador vê todas as áreas.
+Supervisores que já existiam começaram vendo a própria área.
+
+| Função | O que devolve |
+|---|---|
+| `ca_historico_contexto()` | `{todas, areas:[{id, nome}]}` — áreas liberadas para quem está logado (lista vazia = sem aba) |
+| `ca_historico_buscar(p_de, p_ate, p_areas?, p_assunto?, p_atendente?, p_status?, p_resultado?, p_nota?, p_busca?, p_limite=50, p_offset=0)` | `{total, resumo, itens[]}`, mais recentes primeiro, até 200 por chamada. Área fora das liberadas é ignorada. `p_status`: `encerrado`, `desistiu`, `andamento`. `p_nota`: `boa` (9–10), `media` (7–8), `baixa` (≤6), `sem`. `p_busca`: protocolo, nome ou matrícula, nº do documento, resumo ou texto das mensagens, sem acento. Período de até 400 dias. |
+| `ca_historico_chamado(p_chamado)` | o mesmo objeto de `ca_chamado` (mensagens com notas internas, eventos, avaliação) + `outros` (até 30 atendimentos do mesmo consultor nas áreas liberadas). Só leitura. |
+
+Anexos: `anexo_ok` libera a **leitura** dos arquivos para quem vê o chamado no Histórico; envio continua só para quem atende.
