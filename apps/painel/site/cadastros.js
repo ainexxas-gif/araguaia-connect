@@ -4,7 +4,7 @@
 "use strict";
 var A=window.A,$=A.$,$$=A.$$,esc=A.esc;
 var S={sub:"filas",busca:"",d:{},montado:false};
-var ENTS=["areas","filas","horarios","feriados","assuntos","atendentes","fila_atendentes","respostas_rapidas","solicitantes","equipes_venda","config"];
+var ENTS=["historico_acesso","areas","filas","horarios","feriados","assuntos","atendentes","fila_atendentes","respostas_rapidas","solicitantes","equipes_venda","config"];
 var DIAS=[[1,"Seg"],[2,"Ter"],[3,"Qua"],[4,"Qui"],[5,"Sex"],[6,"Sáb"],[0,"Dom"]];
 var PAPEIS=[["atendente","Atendente"],["supervisor","Supervisor"],["admin","Administrador"]];
 var DOCS=[["","Nenhum"],["RC","RC"],["OV","OV"],["PEDIDO","Pedido"],["NF","NF"],["REMESSA","Remessa"],["OUTRO","Outro"]];
@@ -22,6 +22,7 @@ function horarioResumo(fid){
     var k=hs.length?hs.map(function(h){return h.inicio.slice(0,5)+"–"+h.fim.slice(0,5);}).join(", "):"fechado";(g[k]=g[k]||[]).push(d[1]);});
   return Object.keys(g).map(function(k){return g[k].join(", ")+": "+k;}).join(" · ");
 }
+function histDe(aid){return L("historico_acesso").filter(function(x){return x.atendente_id===aid;}).map(function(x){return x.area_id;});}
 function filasDe(aid){return L("fila_atendentes").filter(function(x){return x.atendente_id===aid&&x.ativo!==false;}).map(function(x){return x.fila_id;});}
 
 /* ---------- definição de cada cadastro ---------- */
@@ -83,6 +84,7 @@ var ENT={
     cols:[["Nome",function(r){return '<span class="dot '+(r.ativo===false?"offline":r.presenca)+'"></span> <b>'+esc(r.nome)+'</b><div class="sub">'+esc(r.email)+'</div>';}],
       ["Papel",function(r){return (PAPEIS.find(function(p){return p[0]===r.papel;})||["",""])[1]+'<div class="sub">'+esc(nomeDe("areas",r.area_id))+'</div>';}],
       ["Filas que atende",function(r){return '<span class="sub">'+filasDe(r.id).map(function(f){return esc(nomeDe("filas",f));}).join(", ")+'</span>';}],
+      ["Vê no histórico",function(r){return r.papel==="admin"?'<span class="sub">Todas as áreas</span>':'<span class="sub">'+(histDe(r.id).map(function(a){return esc(nomeDe("areas",a));}).join(", ")||"Nenhuma")+'</span>';}],
       ["Simultâneos",function(r){return r.capacidade;},"num"],["Situação",function(r){return ativoTag(r.ativo);}]],
     form:function(r){var fs=filasDe(r.id);
       return '<div class="grid2">'+campo("nome","Nome",r.nome,{obr:1})+campo("email","E-mail da conta Microsoft",r.email,{obr:1,tipo:"email",ph:"nome.sobrenome@araguaia.com.br"})+'</div>'+
@@ -92,16 +94,27 @@ var ENT={
         '<div class="fg"><label>Filas que atende</label>'+L("areas").map(function(a){var fl=L("filas").filter(function(f){return f.area_id===a.id&&f.ativa!==false;});if(!fl.length)return "";
           return '<div class="sub" style="margin:6px 0 4px;font-weight:700">'+esc(a.nome)+'</div><div class="checks">'+fl.map(function(f){var on=fs.indexOf(f.id)>=0;
             return '<label class="'+(on?"sel":"")+'"><input type="checkbox" name="fl" value="'+f.id+'"'+(on?" checked":"")+'> '+esc(f.nome)+'</label>';}).join("")+'</div>';}).join("")+'</div>'+
+        '<div class="fg" id="cdHist"><label>Histórico de atendimentos: áreas que pode consultar</label>'+
+          '<p class="ajuda" style="margin:0 0 6px">A pessoa vê os atendimentos antigos dessas áreas (conversa, notas internas e avaliação) na aba Histórico. Sem nenhuma marcada, a aba não aparece. Administrador vê todas.</p>'+
+          '<div class="checks">'+L("areas").filter(function(a){return a.ativa!==false;}).map(function(a){var on=histDe(r.id).indexOf(a.id)>=0;
+            return '<label class="'+(on?"sel":"")+'"><input type="checkbox" name="ha" value="'+a.id+'"'+(on?" checked":"")+'> '+esc(a.nome)+'</label>';}).join("")+'</div>'+
+          '<p class="ajuda" id="cdHistAdm" hidden>Administrador já vê o histórico de todas as áreas.</p></div>'+
         '<div class="grid2">'+campo("capacidade","Chamados ao mesmo tempo",r.capacidade||5,{tipo:"number",obr:1,ajuda:"Na distribuição automática, ninguém recebe acima disso."})+simNao("ativo","Acesso ativo",r.ativo!==false)+'</div>'+
         (r.id?"":'<p class="ajuda">O acesso usa a conta Microsoft: no primeiro login com este e-mail, a pessoa já entra como atendente.</p>');},
-    depois:function(m){checksVisuais(m);A.escolhas($('[data-campo="papel"]',m));},
+    depois:function(m){checksVisuais(m);A.escolhas($('[data-campo="papel"]',m));
+      var pp=$('[data-campo="papel"]',m),f=function(){var adm=pp.getAttribute("data-valor")==="admin";$("#cdHist .checks",m).hidden=adm;$("#cdHistAdm",m).hidden=!adm;};
+      pp.addEventListener("click",function(){setTimeout(f,0);});f();},
     ler:function(m){return {nome:val(m,"nome"),email:val(m,"email").toLowerCase(),area_id:+val(m,"area_id")||null,matricula:val(m,"matricula")||null,papel:esc1(m,"papel"),capacidade:num(m,"capacidade"),ativo:sn(m,"ativo")};},
     validar:function(m){if(!/@araguaia\.com\.br$/.test(val(m,"email").toLowerCase()))return "Use o e-mail corporativo @araguaia.com.br.";var c=num(m,"capacidade");if(!(c>=1&&c<=50))return "Chamados ao mesmo tempo: de 1 a 50.";return null;},
     salvarExtra:async function(m,aid){
       var quero=$$('input[name=fl]:checked',m).map(function(x){return +x.value;}),tem=L("fila_atendentes").filter(function(x){return x.atendente_id===aid;});
       for(var i=0;i<tem.length;i++)if(quero.indexOf(tem[i].fila_id)<0)await A.rpc("ca_admin_remover",{p_entidade:"fila_atendentes",p_chave:{fila_id:tem[i].fila_id,atendente_id:aid}});
       for(var j=0;j<quero.length;j++){var x=tem.find(function(t){return t.fila_id===quero[j];});
-        if(!x||x.ativo===false)await A.rpc("ca_admin_salvar",{p_entidade:"fila_atendentes",p_dados:{fila_id:quero[j],atendente_id:aid,prioridade:1,ativo:true}});}}},
+        if(!x||x.ativo===false)await A.rpc("ca_admin_salvar",{p_entidade:"fila_atendentes",p_dados:{fila_id:quero[j],atendente_id:aid,prioridade:1,ativo:true}});}
+      /* áreas do Histórico (administrador vê todas: não grava linhas para ele) */
+      var adm=esc1(m,"papel")==="admin",qh=adm?[]:$$('input[name=ha]:checked',m).map(function(x){return +x.value;}),th=histDe(aid);
+      for(var k=0;k<th.length;k++)if(qh.indexOf(th[k])<0)await A.rpc("ca_admin_remover",{p_entidade:"historico_acesso",p_chave:{atendente_id:aid,area_id:th[k]}});
+      for(var q=0;q<qh.length;q++)if(th.indexOf(qh[q])<0)await A.rpc("ca_admin_salvar",{p_entidade:"historico_acesso",p_dados:{atendente_id:aid,area_id:qh[q]}});}},
   areas:{nome:"Áreas",ent:"areas",
     cols:[["Área",function(r){return '<b>'+esc(r.nome)+'</b><div class="sub">'+esc(r.descricao||"")+'</div>';}],["Código",function(r){return '<span class="id">'+esc(r.codigo)+'</span>';}],
       ["Filas",function(r){return L("filas").filter(function(f){return f.area_id===r.id&&f.ativa!==false;}).length;},"num"],

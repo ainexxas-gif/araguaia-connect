@@ -18,7 +18,7 @@ function local(ms){var d=new Date(ms+TZ_OFF*3600000);return {dow:d.getUTCDay(),h
 function inicioDiaBR(ms){var l=local(ms);return Date.parse(l.dia+"T00:00:00-03:00");}
 
 /* ---------- cadastros (do seed das migrações) ---------- */
-var DB={areas:[],filas:[],horarios:[],feriados:[],assuntos:[],fluxos:[],atendentes:[],fila_atendentes:[],equipes_venda:[],solicitantes:[],
+var DB={historico_acesso:[],areas:[],filas:[],horarios:[],feriados:[],assuntos:[],fluxos:[],atendentes:[],fila_atendentes:[],equipes_venda:[],solicitantes:[],
   chamados:[],mensagens:[],eventos:[],avaliacoes:[],respostas_rapidas:[],config:[]};
 var seq={areas:1,filas:1,assuntos:1,horarios:1,feriados:1,fluxos:1,respostas_rapidas:1,mensagens:1,eventos:1,equipes_venda:1,protocolo:1};
 SEED.areas.forEach(function(a){DB.areas.push({id:seq.areas++,codigo:a.codigo,nome:a.nome,descricao:a.descricao,icone:a.icone,cor:a.cor,ordem:a.ordem,ativa:true});});
@@ -50,16 +50,20 @@ for(i=0;i<434;i++){var n;do{n=nomePessoa();}while(usados[n]);usados[n]=1;
 /* perfis de login da prévia */
 var PERFIS={admin:{nome:"Marina Siqueira",papel:"admin",area:"PI",filas:["PI_RC","PI_OV","PI_TROCA_CENTRO"]},
   supervisor:{nome:"Paulo Teixeira",papel:"supervisor",area:"OC",filas:["OC_MODIFICACAO","OC_DATA_REMESSA"]},
-  atendente:{nome:"Júlia Prado",papel:"atendente",area:"PI",filas:["PI_RC","PI_OV"]}};
+  atendente:{nome:"Júlia Prado",papel:"atendente",area:"PI",filas:["PI_RC","PI_OV"]},
+  analista:{nome:"Renata Alves",papel:"atendente",area:"OC",filas:[]}};
 function filaCod(c){return DB.filas.find(function(f){return f.codigo===c;});}
 Object.keys(PERFIS).forEach(function(k){var p=PERFIS[k],a={id:uuid(),email:emailDe(p.nome),nome:p.nome,matricula:null,area_id:areaCod(p.area).id,papel:p.papel,presenca:"online",presenca_desde:iso(AGORA-3600000),capacidade:5,ativo:true};
   DB.atendentes.push(a);p.id=a.id;p.email=a.email;p.filas.forEach(function(fc,i){DB.fila_atendentes.push({fila_id:filaCod(fc).id,atendente_id:a.id,prioridade:1,ativo:true});});});
 var EQUIPE={PI:7,OC:10,SAC:3};
+/* acesso ao Histórico: a analista vê Operações Comerciais (supervisores ganham a própria área mais abaixo) */
+DB.historico_acesso.push({atendente_id:PERFIS.analista.id,area_id:areaCod("OC").id,criado_em:iso(AGORA)});
 Object.keys(EQUIPE).forEach(function(ar){for(var j=0;j<EQUIPE[ar];j++){var n;do{n=nomePessoa();}while(usados[n]);usados[n]=1;
   var a={id:uuid(),email:emailDe(n),nome:n,matricula:null,area_id:areaCod(ar).id,papel:j===0&&ar!=="PI"?"supervisor":"atendente",presenca:pesos({online:6,pausa:2,offline:2}),presenca_desde:iso(AGORA-7200000),capacidade:5,ativo:true};
   DB.atendentes.push(a);
   var fs=DB.filas.filter(function(f){return f.area_id===a.area_id;});
   fs.forEach(function(f){if(fs.length<=3||rnd()<0.55)DB.fila_atendentes.push({fila_id:f.id,atendente_id:a.id,prioridade:1,ativo:true});});}});
+DB.atendentes.forEach(function(a){if(a.papel==="supervisor"&&a.area_id)DB.historico_acesso.push({atendente_id:a.id,area_id:a.area_id,criado_em:iso(AGORA)});});
 
 /* ---------- histórico simulado (60 dias) ---------- */
 var HORA={0:.1,1:.05,2:.05,3:.05,4:.1,5:.2,6:.8,7:3,8:8,9:14,10:13,11:10,12:4,13:5,14:9,15:10,16:13,17:8,18:3,19:1.2,20:.8,21:.5,22:.3,23:.2};
@@ -219,6 +223,9 @@ function naoLidas(c){garantirMensagensSeAberto(c);return DB.mensagens.filter(fun
 function garantirMensagensSeAberto(c){if(c.status==="em_atendimento"||c.status==="aguardando_solicitante")garantirMensagens(c);}
 function chamado(id){var c=DB.chamados.find(function(x){return x.id===id;});if(!c||!atendeChamado(c))throw erro("42501","Chamado não encontrado.");return c;}
 function txt(v){return v==null?"":String(v).trim();}
+function areasHist(a){if(a.papel==="admin")return DB.areas.map(function(x){return x.id;});
+  return DB.historico_acesso.filter(function(h){return h.atendente_id===a.id;}).map(function(h){return h.area_id;});}
+function semAcento(v){return String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();}
 
 /* ---------- funções ca_* ---------- */
 var API={
@@ -306,11 +313,58 @@ var API={
     c.prioridade=Math.max(0,Math.min(9,+p.p_prioridade||0));evento(c,"prioridade",p.p_motivo||String(c.prioridade));return chamadoJson(c);},
   ca_respostas_rapidas:function(){var a=eu();return DB.respostas_rapidas.filter(function(r){return r.ativo&&(r.area_id==null||r.area_id===a.area_id||a.papel==="admin");}).sort(function(x,y){return x.atalho<y.atalho?-1:1;})
     .map(function(r){return {id:r.id,atalho:r.atalho,titulo:r.titulo,texto:r.texto,area_id:r.area_id};});},
+  /* ---------- Histórico (mesmas regras de ca_historico_* da migração 12) ---------- */
+  ca_historico_contexto:function(){var a=eu(),ok=areasHist(a);
+    return {todas:a.papel==="admin",areas:DB.areas.filter(function(x){return ok.indexOf(x.id)>=0;}).sort(function(x,y){return (x.ordem||0)-(y.ordem||0);}).map(function(x){return {id:x.id,nome:x.nome};})};},
+  ca_historico_buscar:function(p){var a=eu(),ok=areasHist(a);
+    if(!ok.length)throw erro("42501","Você ainda não tem acesso ao histórico de nenhuma área. Peça à administração da Central.");
+    if(!p.p_de||!p.p_ate||p.p_ate<p.p_de)throw erro("23514","Escolha um período válido.");
+    var ar=p.p_areas&&p.p_areas.length?p.p_areas.filter(function(x){return ok.indexOf(x)>=0;}):ok;
+    var b=semAcento(String(p.p_busca||"").trim()),ini=Date.parse(p.p_de+"T00:00:00-03:00"),fim=Date.parse(p.p_ate+"T00:00:00-03:00")+86400000;
+    var base=DB.chamados.filter(function(c){
+      if(c.status==="bot"||ar.indexOf(c.area_id)<0)return false;var t=Date.parse(c.criado_em);if(t<ini||t>=fim)return false;
+      if(p.p_assunto!=null&&c.assunto_id!==p.p_assunto)return false;
+      if(p.p_atendente&&c.atendente_id!==p.p_atendente&&!DB.eventos.some(function(e){return e.chamado_id===c.id&&(e.para_atendente_id===p.p_atendente||e.de_atendente_id===p.p_atendente);}))return false;
+      if(p.p_status==="encerrado"&&c.status!=="encerrado")return false;if(p.p_status==="desistiu"&&c.status!=="desistiu")return false;
+      if(p.p_status==="andamento"&&["na_fila","em_atendimento","aguardando_solicitante"].indexOf(c.status)<0)return false;
+      if(p.p_resultado&&c.resultado!==p.p_resultado)return false;
+      var av=DB.avaliacoes.find(function(x){return x.chamado_id===c.id;}),n=av?av.nota:null;
+      if(p.p_nota==="boa"&&!(n>=9))return false;if(p.p_nota==="media"&&!(n>=7&&n<=8))return false;if(p.p_nota==="baixa"&&!(n!=null&&n<=6))return false;if(p.p_nota==="sem"&&n!=null)return false;
+      if(b){var so=DB.solicitantes.find(function(x){return x.id===c.solicitante_id;});
+        if(!(semAcento(c.protocolo).indexOf(b)>=0||semAcento(so.nome).indexOf(b)>=0||so.matricula===String(p.p_busca).trim()||semAcento(c.documento_numero).indexOf(b)>=0||semAcento(c.resumo).indexOf(b)>=0||
+          (c._msgs||DB.mensagens.some(function(m){return m.chamado_id===c.id;}))&&DB.mensagens.some(function(m){return m.chamado_id===c.id&&semAcento(m.conteudo).indexOf(b)>=0;})))return false;}
+      return true;}).sort(function(x,y){return Date.parse(y.criado_em)-Date.parse(x.criado_em);});
+    var lim=Math.min(Math.max(p.p_limite||50,1),200),off=Math.max(p.p_offset||0,0);
+    function med(l){l=l.filter(function(v){return v!=null;}).sort(function(x,y){return x-y;});if(!l.length)return null;var m=(l.length-1)/2;return (l[Math.floor(m)]+l[Math.ceil(m)])/2;}
+    var js=base.map(function(c){return chamadoJson(c);}),notas=base.map(function(c){var av=DB.avaliacoes.find(function(x){return x.chamado_id===c.id;});return av?av.nota:null;}).filter(function(n){return n!=null;});
+    return {total:base.length,
+      resumo:{encerrados:base.filter(function(c){return c.status==="encerrado";}).length,desistencias:base.filter(function(c){return c.status==="desistiu";}).length,
+        andamento:base.filter(function(c){return ["na_fila","em_atendimento","aguardando_solicitante"].indexOf(c.status)>=0;}).length,
+        resolvidos:base.filter(function(c){return c.resultado==="resolvido"||c.resultado==="resolvido_parcial";}).length,
+        notas:notas.length,nota_media:notas.length?Math.round(notas.reduce(function(t,n){return t+n;},0)/notas.length*10)/10:null,
+        atendimento_med_seg:med(js.map(function(j){return j.atendimento_seg;})),espera_med_seg:med(js.map(function(j){return j.espera_seg;}))},
+      itens:base.slice(off,off+lim).map(function(c){var j=chamadoJson(c),so=DB.solicitantes.find(function(x){return x.id===c.solicitante_id;}),e=DB.equipes_venda.find(function(x){return x.id===c.equipe_venda_id;});
+        garantirMensagens(c);
+        return {id:c.id,protocolo:c.protocolo,status:c.status,area_id:c.area_id,area:j.area.nome,assunto_id:c.assunto_id,assunto:j.assunto.nome,solicitante:so.nome,matricula:so.matricula,
+          equipe:e?e.descricao:null,atendente:nomeAt(c.atendente_id),criado_em:c.criado_em,encerrado_em:c.encerrado_em||c.desistencia_em,espera_seg:j.espera_seg,atendimento_seg:j.atendimento_seg,
+          resultado:c.resultado,documento_tipo:c.documento_tipo,documento_numero:c.documento_numero,nota:j.avaliacao?j.avaliacao.nota:null,comentario:j.avaliacao?j.avaliacao.comentario:null,
+          qtd_transferencias:c.qtd_transferencias,mensagens:DB.mensagens.filter(function(m){return m.chamado_id===c.id&&(m.autor==="solicitante"||m.autor==="atendente")&&!m.interna;}).length};})};},
+  ca_historico_chamado:function(p){var a=eu(),ok=areasHist(a),c=DB.chamados.find(function(x){return x.id===p.p_chamado;});
+    if(!c||c.status==="bot"||ok.indexOf(c.area_id)<0)throw erro("42501","Atendimento não encontrado ou fora das áreas que você pode ver.");
+    garantirMensagens(c);var j=chamadoJson(c);
+    j.desistencia_em=c.desistencia_em;j.desistencia_etapa=c.desistencia_etapa;j.desistencia_motivo=c.desistencia_motivo;
+    j.mensagens=DB.mensagens.filter(function(m){return m.chamado_id===c.id;}).sort(function(x,y){return x.id-y.id;}).map(function(m){return {id:m.id,autor:m.autor,atendente:nomeAt(m.atendente_id),conteudo:m.conteudo,tipo:m.tipo,anexo_path:m.anexo_path,anexo_nome:m.anexo_nome,anexo_mime:m.anexo_mime,segundos:m.segundos||null,interna:m.interna,criada_em:m.criada_em,lida_em:m.lida_em};});
+    var fn=function(id){var f=DB.filas.find(function(x){return x.id===id;});return f?f.nome:null;};
+    j.eventos=DB.eventos.filter(function(e){return e.chamado_id===c.id;}).sort(function(x,y){return Date.parse(x.criado_em)-Date.parse(y.criado_em);}).map(function(e){
+      return {tipo:e.tipo,motivo:e.motivo,criado_em:e.criado_em,de_fila:fn(e.de_fila_id),para_fila:fn(e.para_fila_id),de_atendente:nomeAt(e.de_atendente_id),para_atendente:nomeAt(e.para_atendente_id)};});
+    j.outros=(porSol[c.solicitante_id]||[]).filter(function(h){return h.id!==c.id&&h.status!=="bot"&&ok.indexOf(h.area_id)>=0;}).sort(function(x,y){return Date.parse(y.criado_em)-Date.parse(x.criado_em);}).slice(0,30).map(function(h){
+      return {id:h.id,protocolo:h.protocolo,assunto:DB.assuntos.find(function(s){return s.id===h.assunto_id;}).nome,status:h.status,resultado:h.resultado,criado_em:h.criado_em,documento_numero:h.documento_numero};});
+    return j;},
   ca_admin_listar:function(p){exigeAdmin();if(!DB[p.p_entidade]||["chamados","mensagens","eventos","avaliacoes","fluxos"].indexOf(p.p_entidade)>=0)throw erro("23514","Cadastro desconhecido: "+p.p_entidade);
     return JSON.parse(JSON.stringify(DB[p.p_entidade]));},
   ca_admin_salvar:function(p){exigeAdmin();var t=p.p_entidade,d=p.p_dados,L=DB[t];
     if(!L||["chamados","mensagens","eventos","avaliacoes","fluxos"].indexOf(t)>=0)throw erro("23514","Cadastro desconhecido: "+t);
-    var pk=t==="fila_atendentes"?["fila_id","atendente_id"]:t==="config"?["chave"]:["id"];
+    var pk=t==="fila_atendentes"?["fila_id","atendente_id"]:t==="historico_acesso"?["atendente_id","area_id"]:t==="config"?["chave"]:["id"];
     var ex=pk.every(function(k){return d[k]!=null;})?L.find(function(r){return pk.every(function(k){return r[k]===d[k];});}):null;
     validarRegistro(t,d,ex);
     if(ex){Object.keys(d).forEach(function(k){if(pk.indexOf(k)<0)ex[k]=d[k];});return JSON.parse(JSON.stringify(ex));}
@@ -318,6 +372,7 @@ var API={
     L.push(novo);return JSON.parse(JSON.stringify(novo));},
   ca_admin_remover:function(p){exigeAdmin();var t=p.p_entidade,k=p.p_chave,L=DB[t],n=L?L.length:0;
     if(t==="fila_atendentes")DB[t]=L.filter(function(r){return !(r.fila_id===k.fila_id&&r.atendente_id===k.atendente_id);});
+    else if(t==="historico_acesso")DB[t]=L.filter(function(r){return !(r.area_id===k.area_id&&r.atendente_id===k.atendente_id);});
     else if(["horarios","feriados","respostas_rapidas"].indexOf(t)>=0)DB[t]=L.filter(function(r){return r.id!==k.id;});
     else throw erro("23514","Este cadastro não se apaga; marque como inativo.");return n-DB[t].length;},
   ca_admin_fluxos:function(p){exigeAdmin();return DB.fluxos.filter(function(f){return f.assunto_id===p.p_assunto;}).sort(function(a,b){return b.versao-a.versao;}).map(function(f){return JSON.parse(JSON.stringify(f));});},

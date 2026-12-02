@@ -31,10 +31,13 @@ async function iniciar(){
   A.eu={email:s.email,nome:s.atendente.nome,papel:s.atendente.papel,atendente_id:s.atendente.id,presenca:s.atendente.presenca,area_id:s.atendente.area_id,
     filas:(s.atendente.filas||[]).map(function(f){return f.id;})};
   try{await A.recarregarContexto();}catch(e){telaLogin(A.traduz(e));return;}
+  /* Histórico: aparece para quem tem ao menos uma área liberada (o banco decide quais) */
+  try{A.hist=await A.rpc("ca_historico_contexto",{});}catch(e){A.hist=null;}
   $("#telaLogin").hidden=true;$("#app").hidden=false;
   var papel={atendente:"Atendente",supervisor:"Supervisor",admin:"Administrador"}[A.eu.papel];
   $("#ctxUser").textContent=A.eu.nome+" · "+A.eu.email+" · "+papel+(window.MOCK?" · PRÉVIA COM DADOS SIMULADOS":"");
   $$("#abas [data-papel]").forEach(function(b){b.hidden=!A.pode(b.getAttribute("data-papel"));});
+  $('#abas [data-aba="historico"]').hidden=!(A.hist&&A.hist.areas&&A.hist.areas.length);
   $("#abas").addEventListener("click",function(e){var b=e.target.closest("[data-aba]");if(b)A.irPara(b.getAttribute("data-aba"));});
   $("#btSair").addEventListener("click",A.sair);
   A.mostraPresenca();
