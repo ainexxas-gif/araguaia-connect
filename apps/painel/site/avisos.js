@@ -61,7 +61,7 @@ function desenhaBotao(){var b=A.$("#btAviso");if(!b)return;var on=somLigado();
   /* alto-falante em linha (Fabrizzio achou o sino 🔔 com cara de antigo); com som: duas ondas; sem som: um x */
   var ic='<svg class="icSom" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/>'+
     (on?'<path d="M15.5 9.2a4 4 0 0 1 0 5.6"/><path d="M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/>':'<path d="M16 9.5l5 5M21 9.5l-5 5"/>')+'</svg>';
-  b.innerHTML=ic+'<span>'+(on?"Som ligado":"Som desligado")+'</span>';b.classList.toggle("mudo",!on);b.setAttribute("aria-pressed",on?"true":"false");
+  b.innerHTML=ic;b.setAttribute("aria-label",on?"Som ligado":"Som desligado");b.classList.toggle("mudo",!on);b.setAttribute("aria-pressed",on?"true":"false");
   b.title=on?"Toca um som e avisa quando chega atendimento novo. Clique para silenciar.":"Sem som. Clique para voltar a avisar com som.";}
 function ligarBotao(){var b=A.$("#btAviso");if(!b)return;desenhaBotao();
   b.addEventListener("click",function(){var on=!somLigado();A.ls.set(CH,on?"1":"0");desenhaBotao();

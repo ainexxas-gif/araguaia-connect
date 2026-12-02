@@ -42,13 +42,17 @@ input:focus,select:focus,textarea:focus,button:focus-visible,[tabindex]:focus-vi
 .pilula{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 14px;border-radius:var(--rp);border:0;background:rgba(255,255,255,.13);color:#fff;cursor:pointer;font-weight:600;white-space:nowrap}
 .pilula.ativa{background:#fff;color:#003D7C}
 .pilula .icSom{flex:none;opacity:.9}
+/* som e tema: só o ícone (o nome fica no title e no aria-label) */
+.pilula.ico{width:38px;padding:0;justify-content:center}
+.pilula.ico .icSom{opacity:1}
 .pilula.mudo .icSom{opacity:.65}
 .pilula .n{background:var(--verm);color:#fff;border-radius:var(--rp);font-size:12px;min-width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;padding:0 5px}
 
 /* ---------- cabeçalho ---------- */
 #hdr{position:sticky;top:0;z-index:30;background:#003D7C;color:#fff;padding:10px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 [data-theme=dark] #hdr{background:var(--azul)}
-.marca{display:flex;align-items:center;gap:12px;min-width:0}
+/* a marca encolhe (nome/e-mail com reticências) para o menu caber numa linha só ao lado dela */
+.marca{display:flex;align-items:center;gap:12px;min-width:0;flex:1 1 260px}
 .marca .logo{height:22px;width:auto;flex:none}
 .marca .traco{width:1px;align-self:stretch;background:rgba(255,255,255,.35)}
 .marca .ic{width:40px;height:40px;flex:none}
@@ -56,7 +60,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible,[tabindex]:focus-vi
 .eyebrow{color:#9BE04A;font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:700}
 .marca h1{margin:0;font-size:19px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ctx{color:var(--hdrTx);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#abas{display:flex;gap:6px;margin-left:auto;align-items:center;flex-wrap:wrap}
+#abas{display:flex;gap:6px;margin-left:auto;align-items:center;flex-wrap:wrap;flex:0 1 auto}
 .statusSel{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.13);border-radius:var(--rp);padding:0 4px 0 10px;min-height:34px}
 .statusSel select{background:transparent;border:0;color:#fff;min-height:32px;padding:0 4px;width:auto;font-size:14px;font-weight:600}
 .statusSel select option{color:#1A1A1A}
@@ -120,8 +124,16 @@ h3{font-size:16px;margin:0 0 8px}
 .cons{display:grid;grid-template-columns:340px minmax(0,1fr) 300px;gap:14px;height:calc(100dvh - var(--htop) - 40px);min-height:520px}
 .cons>section{background:var(--card);border:1px solid var(--borda);border-radius:var(--r);display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .cl-top{padding:12px;border-bottom:1px solid var(--borda);display:flex;flex-direction:column;gap:8px}
-/* Quebra linha em vez de rolar de lado: a rolagem horizontal escondia "Encerrados hoje" no computador. */
-.chips{display:flex;flex-wrap:wrap;gap:6px}
+/* Abas numa linha só, rolando para o lado com barra fina visível; a sombra e a seta "›" na borda avisam que há mais. */
+.chipsW{position:relative}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--borda) transparent;padding-bottom:4px;scroll-behavior:smooth}
+.chips::-webkit-scrollbar{height:4px}.chips::-webkit-scrollbar-thumb{background:var(--borda);border-radius:4px}
+.chipsW::before,.chipsW::after{content:"";position:absolute;top:0;bottom:4px;width:28px;pointer-events:none;opacity:0;transition:opacity .15s}
+.chipsW::before{left:0;background:linear-gradient(to right,var(--card),transparent)}
+.chipsW::after{right:0;background:linear-gradient(to left,var(--card) 35%,transparent)}
+.chipsW.temEsq::before,.chipsW.temDir::after{opacity:1}
+.chipsMais{display:none;position:absolute;right:0;top:3px;z-index:1;width:28px;height:28px;border-radius:50%;border:1px solid var(--borda);background:var(--card);color:var(--tx2);font-size:18px;line-height:1;cursor:pointer;padding:0 0 2px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.chipsW.temDir .chipsMais{display:inline-flex;align-items:center;justify-content:center}
 .chips button{flex:none;min-height:34px;padding:0 10px;border-radius:var(--rp);border:1px solid var(--borda);background:var(--card);cursor:pointer;font-weight:600;font-size:14px;color:var(--tx2);display:inline-flex;gap:6px;align-items:center}
 .chips button.ativa{background:var(--azul);color:#fff;border-color:var(--azul)}
 [data-theme=dark] .chips button.ativa{background:var(--azul2);border-color:var(--azul2)}
@@ -346,6 +358,7 @@ textarea.modoNota{background:var(--notaFundo);border-color:var(--ambar)}
 @media (max-width:760px){
   body{font-size:15px}
   #hdr{padding:8px 12px 0;gap:6px;flex-direction:column;flex-wrap:nowrap;align-items:stretch}
+  .marca{flex:none}
   .marca .logo{height:18px}
   #abas{margin:0 -12px;padding:4px 12px 8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x mandatory}
   #abas>*{scroll-snap-align:start;flex:none}
