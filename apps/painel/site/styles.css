@@ -161,7 +161,10 @@ h3{font-size:16px;margin:0 0 8px}
 .cv-aviso{padding:16px;text-align:center;border-top:1px solid var(--borda);background:var(--card2)}
 .voltar{display:none}
 
+/* .cons>section corta o que sobra; aqui o painel lateral precisa rolar (senão "Chamados anteriores" some depois do 4º). */
+.cons>section.inf{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .inf{overflow:auto;padding:14px;display:flex;flex-direction:column;gap:14px}
+.inf>*{flex:none}
 .inf h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--tx3)}
 .inf dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:14px}
 .inf dt{color:var(--tx3)}.inf dd{margin:0;font-weight:600;overflow-wrap:anywhere}
