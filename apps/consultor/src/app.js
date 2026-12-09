@@ -761,8 +761,85 @@
   }, REAL ? 15000 : 4000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && eu()) { if (S.conv) { atualizarConversa(); marcarLidas(); } carregarLista(); } });
 
-  /* ---------- PWA ---------- */
+  /* ---------- PWA: instalar na tela inicial ----------
+     Android (Chrome, Edge, Samsung Internet): o navegador avisa com beforeinstallprompt e um toque
+     no "Instalar" coloca o Connect na tela inicial. Sem esse aviso (navegador de dentro do WhatsApp/Teams,
+     ou outro navegador), mostra o caminho pelo menu. iPhone: não há instalação por botão, só a dica. */
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
+  var INST = { prompt: null, esperou: false };
+  var UA = navigator.userAgent || "";
+  var IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var ANDROID = /Android/i.test(UA);
+  var WEBVIEW = ANDROID && (/; wv\)/.test(UA) || /FBAN|FBAV|Instagram|WhatsApp|Teams|Line\//.test(UA));
+  function instalado() {
+    return window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: fullscreen)").matches ||
+      window.matchMedia("(display-mode: minimal-ui)").matches || navigator.standalone === true;
+  }
+  function modoInstalar() {
+    if (instalado()) return "";
+    if (INST.prompt) return "botao";
+    if (!ehCelular()) return "";
+    if (IOS) return "ios";
+    if (WEBVIEW) return "webview";
+    if (ANDROID && INST.esperou && lsGet("ld_instalado") !== "1") return "android";
+    return "";
+  }
+  function htmlInstalar(modo, lugar) {
+    var svg = document.querySelector(".ico-produto.grande svg");
+    var ico = '<span class="inst-ico" aria-hidden="true">' + (svg ? svg.outerHTML : "") + "</span>";
+    var adiar = lugar === "lista" ? '<button type="button" class="link" data-inst="adiar">Agora não</button>' : "";
+    var tit, txt, acao = "";
+    if (modo === "botao") {
+      tit = "Instale o Connect no celular";
+      txt = "Fica na tela inicial e abre direto, como um aplicativo.";
+      acao = '<button type="button" class="btn btn-verde btn-peq" data-inst="instalar" id="btn-instalar-' + lugar + '">Instalar</button>';
+    } else if (modo === "webview") {
+      tit = "Abra no Chrome para instalar";
+      txt = "Este navegador de dentro de outro app não instala. No Chrome dá para pôr o Connect na tela inicial.";
+      acao = '<button type="button" class="btn btn-prim btn-peq" data-inst="chrome">Abrir no Chrome</button>';
+    } else if (modo === "android") {
+      tit = "Ponha o Connect na tela inicial";
+      txt = 'No Chrome, toque em <span class="simb">⋮</span> (canto de cima) e depois em <strong class="inline">Instalar app</strong> ou <strong class="inline">Adicionar à tela inicial</strong>.';
+    } else {
+      tit = "Ponha o Connect na tela inicial";
+      txt = 'No Safari, toque em <span class="simb">Compartilhar</span> (quadrado com a seta) e depois em <strong class="inline">Adicionar à Tela de Início</strong>.';
+    }
+    return ico + '<div class="inst-txt"><strong>' + tit + "</strong>" + txt + "</div>" +
+      ((acao || adiar) ? '<div class="inst-acoes">' + acao + adiar + "</div>" : "");
+  }
+  function renderInstalar() {
+    var modo = modoInstalar();
+    var adiadoAte = Number(lsGet("ld_inst_adiado") || 0);
+    [["inst-login", "login"], ["inst-lista", "lista"]].forEach(function (par) {
+      var el = $(par[0]); if (!el) return;
+      var m = (par[1] === "lista" && Date.now() < adiadoAte) ? "" : modo;
+      if (el.getAttribute("data-modo") === m) return;
+      el.setAttribute("data-modo", m);
+      el.hidden = !m;
+      el.innerHTML = m ? htmlInstalar(m, par[1]) : "";
+    });
+  }
+  async function instalarAgora() {
+    var ev = INST.prompt; if (!ev) { renderInstalar(); return; }
+    INST.prompt = null;
+    try {
+      await ev.prompt();
+      var r = await ev.userChoice;
+      if (r && r.outcome === "accepted") { lsSet("ld_instalado", "1"); toast("Pronto! O Connect vai aparecer na tela inicial.", "ok"); }
+    } catch (e) { /* o navegador recusou mostrar de novo */ }
+    renderInstalar();
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-inst]"); if (!b) return;
+    var acao = b.getAttribute("data-inst");
+    if (acao === "instalar") instalarAgora();
+    else if (acao === "adiar") { lsSet("ld_inst_adiado", String(Date.now() + 7 * 864e5)); renderInstalar(); }
+    else if (acao === "chrome") location.href = "intent://" + location.host + location.pathname + "#Intent;scheme=https;package=com.android.chrome;end";
+  });
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); INST.prompt = e; lsSet("ld_instalado", null); renderInstalar(); });
+  window.addEventListener("appinstalled", function () { INST.prompt = null; lsSet("ld_instalado", "1"); renderInstalar(); });
+  setTimeout(function () { INST.esperou = true; renderInstalar(); }, 4000);
+  renderInstalar();
 
   /* ---------- Início ---------- */
   (async function () {

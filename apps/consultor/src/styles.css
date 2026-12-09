@@ -326,3 +326,17 @@ body.ocupado{cursor:progress}
 .unidade-fixa strong{font-size:16px;color:var(--azul)}
 .unidade-fixa span{font-size:13px;color:var(--tx2)}
 .login-form>.campo-erro{min-height:0}
+
+/* ---------- Instalar na tela inicial ---------- */
+.inst{display:flex;align-items:center;gap:12px;border-radius:var(--raio);background:var(--card2);border:1px solid var(--borda);padding:12px}
+.inst-login{margin:0 22px 22px}
+.inst-lista{margin:0 0 12px}
+.inst-ico{flex:none;width:44px;height:44px;border-radius:11px;overflow:hidden;box-shadow:var(--sombra)}
+.inst-ico svg{width:44px;height:44px;display:block}
+.inst-txt{flex:1;min-width:0;font-size:14px;line-height:1.35;color:var(--tx2)}
+.inst-txt strong{display:block;color:var(--tx);font-size:15px;margin-bottom:2px}
+.inst-acoes{display:flex;flex-direction:column;align-items:stretch;gap:2px;flex:none}
+.inst-acoes .link{font-size:13px;color:var(--tx3);min-height:32px}
+.inst .simb{display:inline-block;font-weight:700;color:var(--azul2);padding:0 2px}
+@media (max-width:380px){.inst{flex-wrap:wrap}.inst-acoes{flex-direction:row;width:100%;justify-content:space-between}.inst-acoes .btn{flex:1}}
+.inst-txt strong.inline{display:inline;font-size:inherit;margin:0}
