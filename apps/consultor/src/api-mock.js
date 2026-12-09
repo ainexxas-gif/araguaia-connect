@@ -177,6 +177,10 @@
       return sessaoJson();
     },
     sair: async function () { var d = db(); d.sessao = null; d.cadastro = null; gravar(); },
+    /* Notificação: na prévia não há servidor de push. Os testes ligam com localStorage ld_mock_push=1. */
+    pushChave: async function () { exige(); return localStorage.getItem("ld_mock_push") === "1" ? "BPrevia-chave-publica-de-teste" : null; },
+    pushInscrever: async function (endpoint) { exige(); var d = db(); d.push = endpoint; gravar(); return { ok: true }; },
+    pushRemover: async function (endpoint) { var d = db(); var n = d.push === endpoint ? 1 : 0; d.push = null; gravar(); return n; },
     menu: async function () {
       exige();
       var exp = emExpediente();

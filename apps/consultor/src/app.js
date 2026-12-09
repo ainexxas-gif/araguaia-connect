@@ -133,8 +133,8 @@
     }
     finally { b.disabled = false; b.textContent = "Continuar"; }
   });
-  $("btn-mat-sair").addEventListener("click", async function () { await api.sair(); encerrarSessao(); });
-  $("btn-sair").addEventListener("click", async function () { await api.sair(); encerrarSessao(); });
+  $("btn-mat-sair").addEventListener("click", async function () { await desligarPush(); await api.sair(); encerrarSessao(); });
+  $("btn-sair").addEventListener("click", async function () { await desligarPush(); await api.sair(); encerrarSessao(); });
   function encerrarSessao(msg) {
     if (S.desassinar) S.desassinar(); S.desassinar = null;
     S.sessao = null; S.conv = null; S.bot = null; S.lista = []; unidades = null;
@@ -160,6 +160,7 @@
     if (api.assinarLista) api.assinarLista(function () { carregarLista(); });
     await carregarLista();
     rotear();
+    prepararPush();
   }
 
   /* ---------- Rotas: #/  #/novo  #/novo/<area>  #/pedido/<assunto>  #/c/<id> ---------- */
@@ -369,6 +370,7 @@
     try { S.conv = await api.chamado(id); } catch (e) { falha(e); ir("#/"); return; }
     renderConversa(true);
     marcarLidas();
+    fecharAvisos(id);
     if (S.desassinar) S.desassinar();
     S.desassinar = api.assinar(id, atualizarConversa, function (p) {
       if (p.autor && p.autor !== "solicitante") { S.digitandoAte = Date.now() + 5000; renderCabecalhoConv(); renderTimeline(false); setTimeout(function () { renderCabecalhoConv(); renderTimeline(false); }, 5100); }
@@ -802,7 +804,7 @@
       txt = 'No Chrome, toque em <span class="simb">⋮</span> (canto de cima) e depois em <strong class="inline">Instalar app</strong> ou <strong class="inline">Adicionar à tela inicial</strong>.';
     } else {
       tit = "Ponha o Connect na tela inicial";
-      txt = 'No Safari, toque em <span class="simb">Compartilhar</span> (quadrado com a seta) e depois em <strong class="inline">Adicionar à Tela de Início</strong>.';
+      txt = 'No Safari, toque em <span class="simb">Compartilhar</span> (quadrado com a seta) e depois em <strong class="inline">Adicionar à Tela de Início</strong>. Só assim o iPhone avisa quando responderem.';
     }
     return ico + '<div class="inst-txt"><strong>' + tit + "</strong>" + txt + "</div>" +
       ((acao || adiar) ? '<div class="inst-acoes">' + acao + adiar + "</div>" : "");
@@ -840,6 +842,106 @@
   window.addEventListener("appinstalled", function () { INST.prompt = null; lsSet("ld_instalado", "1"); renderInstalar(); });
   setTimeout(function () { INST.esperou = true; renderInstalar(); }, 4000);
   renderInstalar();
+
+  /* ---------- Notificação no celular (Web Push, igual WhatsApp) ----------
+     Com a permissão dada, o aparelho fica inscrito no servidor (ca_push_inscrever) e a Edge Function ca-push
+     avisa quando o atendente responde, assume ou encerra, mesmo com o app fechado. Tocar abre a conversa.
+     O pedido de permissão só sai de um toque no "Ativar" (o iPhone e o Chrome exigem).
+     iPhone: só funciona com o Connect instalado na Tela de Início (iOS 16.4 ou mais novo). */
+  var PUSH = { chave: null, ocupado: false };
+  function pushSuportado() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; }
+  function bytesDe(b64) {
+    var s = atob(String(b64).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b64.length + 3) % 4));
+    var u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u;
+  }
+  function b64De(buf) {
+    if (!buf) return "";
+    var s = "", u = new Uint8Array(buf); for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+    return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  function aparelho() { return (IOS ? "iPhone" : ANDROID ? "Android" : "Computador") + (instalado() ? " · app" : " · navegador"); }
+  async function inscreverPush() {
+    var reg = await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.getSubscription();
+    // Chave do servidor mudou: a inscrição antiga não serve mais.
+    if (sub && sub.options && sub.options.applicationServerKey && b64De(sub.options.applicationServerKey) !== PUSH.chave.replace(/=+$/, "")) {
+      await sub.unsubscribe().catch(function () {}); sub = null;
+    }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesDe(PUSH.chave) });
+    var j = sub.toJSON();
+    await api.pushInscrever(j.endpoint, j.keys.p256dh, j.keys.auth, aparelho());
+    lsSet("ld_push_ok", "1");
+  }
+  async function prepararPush() {
+    if (!api.pushChave || !pushSuportado()) { renderNotif(); return; }
+    try { PUSH.chave = await api.pushChave(); } catch (e) { PUSH.chave = null; }
+    if (PUSH.chave && Notification.permission === "granted") inscreverPush().catch(function () { lsSet("ld_push_ok", null); renderNotif(); });
+    renderNotif();
+  }
+  function modoNotif() {
+    if (!eu() || !PUSH.chave || !pushSuportado()) return "";
+    if (Date.now() < Number(lsGet("ld_notif_adiado") || 0)) return "";
+    if (Notification.permission === "default") return "pedir";
+    if (Notification.permission === "denied") return "bloqueado";
+    return "";
+  }
+  function renderNotif() {
+    var el = $("notif-lista"); if (!el) return;
+    var m = modoNotif();
+    if (el.getAttribute("data-modo") === m) return;
+    el.setAttribute("data-modo", m);
+    el.hidden = !m;
+    if (!m) { el.innerHTML = ""; return; }
+    var ico = '<span class="inst-ico notif-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1z" fill="currentColor"/></svg></span>';
+    var adiar = '<button type="button" class="link" data-notif="adiar">Agora não</button>';
+    el.innerHTML = m === "pedir"
+      ? ico + '<div class="inst-txt"><strong>Seja avisado quando responderem</strong>Igual ao WhatsApp: o celular avisa mesmo com o Connect fechado.</div>' +
+        '<div class="inst-acoes"><button type="button" class="btn btn-verde btn-peq" data-notif="ativar" id="btn-notif-ativar">Ativar</button>' + adiar + "</div>"
+      : ico + '<div class="inst-txt"><strong>As notificações estão bloqueadas</strong>Para ser avisado quando responderem, libere as notificações do Connect nas configurações do celular (ou no cadeado ao lado do endereço).</div>' +
+        '<div class="inst-acoes">' + adiar + "</div>";
+  }
+  async function ativarPush() {
+    if (PUSH.ocupado) return; PUSH.ocupado = true;
+    try {
+      var p = await Notification.requestPermission();
+      if (p === "granted") { await inscreverPush(); toast("Pronto! O Connect vai avisar quando responderem.", "ok"); }
+      else if (p === "denied") toast("Sem permissão, o Connect não consegue avisar. Dá para liberar depois nas configurações.");
+    } catch (e) { toast("Não foi possível ativar as notificações neste aparelho. Tente de novo."); }
+    PUSH.ocupado = false;
+    $("notif-lista").removeAttribute("data-modo"); renderNotif();
+  }
+  // Ao sair: este aparelho para de receber avisos desta pessoa.
+  async function desligarPush() {
+    lsSet("ld_push_ok", null);
+    if (!pushSuportado() || !api.pushRemover) return;
+    try {
+      var reg = await navigator.serviceWorker.getRegistration(); if (!reg) return;
+      var sub = await reg.pushManager.getSubscription(); if (!sub) return;
+      await api.pushRemover(sub.endpoint).catch(function () {});
+      await sub.unsubscribe();
+    } catch (e) { /* segue saindo */ }
+  }
+  // Abriu a conversa: some com os avisos dela e zera o número no ícone se não sobrou nada para ler.
+  function fecharAvisos(id) {
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.getRegistration().then(function (reg) {
+      if (reg && reg.getNotifications) reg.getNotifications({ tag: "c-" + id }).then(function (ns) { ns.forEach(function (n) { n.close(); }); });
+    }).catch(function () {});
+    var resto = S.lista.reduce(function (s, c) { return s + (c.id === id ? 0 : Number(c.nao_lidas) || 0); }, 0);
+    if (navigator.clearAppBadge && !resto) navigator.clearAppBadge().catch(function () {});
+    else if (navigator.setAppBadge && resto) navigator.setAppBadge(resto).catch(function () {});
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-notif]"); if (!b) return;
+    if (b.getAttribute("data-notif") === "ativar") ativarPush();
+    else { lsSet("ld_notif_adiado", String(Date.now() + 3 * 864e5)); renderNotif(); }
+  });
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (e) {
+    var d = e.data || {};
+    if (d.abrir && /^#\/c\/[0-9a-f-]{36}$/i.test(d.abrir) && eu()) ir(d.abrir);
+    if (d.pushTrocou && PUSH.chave && Notification.permission === "granted") inscreverPush().catch(function () {});
+  });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) renderNotif(); });
 
   /* ---------- Início ---------- */
   (async function () {

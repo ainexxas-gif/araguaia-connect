@@ -18,6 +18,7 @@ src/icone.svg, src/png/        ícone "Conversa" e PNGs (32, 192, 512, 180 iOS, 
 src/icones/                    as 4 opções apresentadas (escolhida: B)
 montar.py                      monta public/ e previa/, valida e recusa chave secreta
 tests/teste_fluxo.js           teste de tela (Playwright) em 390 e 1280 px
+tests/teste_notificacoes.js    teste da notificação (cartão Ativar, inscrição, toque abre a conversa, sw.js)
 tests/teste_instalar.js        teste do cartão "Instalar" (Android com/sem aviso, WhatsApp, iPhone, computador, já instalado)
 ```
 
@@ -51,4 +52,9 @@ node tests/teste_fluxo.js     # 172 checagens: fluxo completo, validações, lay
 - Instalar: no Android o Chrome avisa (`beforeinstallprompt`) e o cartão "Instalar" aparece no login e no topo da lista;
   um toque põe o Connect na tela inicial. Navegador de dentro do WhatsApp/Teams: botão "Abrir no Chrome". Sem o aviso: dica do menu ⋮.
   iPhone: só a dica do Compartilhar (a Apple não permite botão). Instalado ou no computador: nada aparece. "Agora não" esconde por 7 dias.
-- Sem notificação push nesta versão: o consultor vê as novidades ao abrir o app (lista com contador de não lidas).
+- Notificação no celular (igual WhatsApp, PR de 09/12/2026): cartão "Seja avisado quando responderem" na lista; o toque em
+  "Ativar" pede a permissão e grava a inscrição (`ca_push_inscrever`). O banco (migração 13) chama a Edge Function
+  `supabase/functions/ca-push` quando o atendente responde, assume ou encerra; ela espera 4 s e só avisa se a mensagem
+  ainda não foi lida (conversa aberta não toca). Tocar abre a conversa. Sair desliga o aviso neste aparelho.
+  iPhone: só com o Connect instalado na Tela de Início (iOS 16.4+). As chaves VAPID são geradas pela própria função
+  e ficam no banco; nada para configurar no Render.
