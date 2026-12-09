@@ -487,3 +487,18 @@ textarea.modoNota{background:var(--notaFundo);border-color:var(--ambar)}
   .hi-quem{grid-template-columns:1fr;gap:2px}
   .hi-acesso{font-size:14px}
 }
+
+/* ---------- console preso na janela (html.telaFixa, ligado em A.irPara) ----------
+   A página não rola: o topo fica, as colunas ocupam o resto da altura e cada uma rola por dentro. */
+html.telaFixa #app:not([hidden]){display:flex;flex-direction:column;height:100dvh}
+html.telaFixa #hdr{flex:none}
+html.telaFixa main{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;padding-bottom:12px}
+html.telaFixa main>.pane:not([hidden]){flex:1;min-height:0;display:flex;flex-direction:column}
+html.telaFixa .cons{flex:1;height:auto;min-height:420px}
+html.telaFixa .rodape{flex:none;padding:0 16px 8px;font-size:11px}
+@media (max-width:760px){
+  html.telaFixa main{padding-bottom:8px}
+  html.telaFixa .cons{display:flex;flex-direction:column;min-height:0}
+  html.telaFixa .cons>section{flex:1;height:auto;min-height:0}
+  html.telaFixa .rodape{display:none}
+}

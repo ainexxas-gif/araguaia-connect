@@ -168,6 +168,7 @@ A.irPara=function(aba,sub){
   var mudou=A.abaAtual!==aba;A.abaAtual=aba;
   A.$$("#abas [data-aba]").forEach(function(x){x.classList.toggle("ativa",x.getAttribute("data-aba")===aba);});
   A.$$("main>.pane").forEach(function(p){p.hidden=p.id!=="pane-"+aba;});
+  document.documentElement.classList.toggle("telaFixa",aba==="console");   /* console preso na altura da janela: só as colunas rolam */
   var h="#"+aba+(sub?"/"+sub:"");if(location.hash!==h)history.replaceState(null,"",h);
   A.modulos[aba].mostrar(sub);
   if(mudou)window.scrollTo(0,0);
