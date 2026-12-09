@@ -71,8 +71,15 @@ def cheio(escala):
     d = 32 * (1 - escala)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="{fundo}"/>'
             f'<g transform="translate({d:.2f} {d:.2f}) scale({escala})">{simbolo}</g></svg>')
+# Selo da notificação (barra de status do Android): só a silhueta branca, o sistema usa a transparência.
+_tras = re.search(r'<path d="(M26[^"]+)"', icone).group(1)
+_frente = re.search(r'<path d="(M10[^"]+)"', icone).group(1)
+_bolas = "".join(f'<circle cx="{x}" cy="32.5" r="2.8" fill="#000"/>' for x in (19, 27, 35))
+SELO = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 60 60"><mask id="m"><rect width="64" height="64" fill="#fff"/>'
+        f'<path d="{_frente}" fill="none" stroke="#000" stroke-width="4"/>{_bolas}</mask>'
+        f'<g mask="url(#m)" fill="#fff"><path d="{_tras}"/><path d="{_frente}"/></g></svg>')
 ALVOS = [("icone-32.png", 32, icone), ("icone-192.png", 192, icone), ("icone-512.png", 512, icone),
-         ("icone-180-ios.png", 180, cheio(0.9)), ("icone-512-maskable.png", 512, cheio(0.78))]
+         ("icone-180-ios.png", 180, cheio(0.9)), ("icone-512-maskable.png", 512, cheio(0.78)), ("icone-selo-96.png", 96, SELO)]
 alvos_js = json.dumps([[n, t, s.replace("<svg ", f'<svg width="{t}" height="{t}" ', 1)] for n, t, s in ALVOS])
 js = """
 const {chromium} = require('playwright');

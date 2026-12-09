@@ -168,6 +168,12 @@
       linkCache[path] = { url: url, ate: Date.now() + 50 * 60000 };
       return url;
     },
+    /* Notificação no celular (migração 13): chave pública VAPID e inscrição deste aparelho. */
+    pushChave: function () { return rpc("ca_push_chave", {}); },
+    pushInscrever: function (endpoint, p256dh, auth, aparelho) {
+      return rpc("ca_push_inscrever", { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth, p_aparelho: aparelho || null });
+    },
+    pushRemover: function (endpoint) { return rpc("ca_push_remover", { p_endpoint: endpoint }); },
     marcarLidas: function (id) { return rpc("ca_marcar_lidas", { p_chamado: id }); },
     desistir: function (id, motivo) { return rpc("ca_desistir", { p_chamado: id, p_motivo: motivo || null }); },
     avaliar: function (id, nota, comentario) { return rpc("ca_avaliar", { p_chamado: id, p_nota: nota, p_comentario: comentario || null }); },

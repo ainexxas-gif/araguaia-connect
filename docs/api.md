@@ -20,6 +20,9 @@ Chamadas via `POST /rest/v1/rpc/<nome>` com o token do login Microsoft. Todas ex
 | `ca_chamado` | `p_chamado uuid` | chamado + `mensagens` (+ `eventos`, `historico_solicitante` para atendente) |
 | `ca_enviar_mensagem` | `p_chamado, p_conteudo, p_tipo='texto', p_anexo jsonb {path,nome,mime,segundos?}, p_interna=false` | `{id, autor, criada_em}` |
 | `ca_marcar_lidas` | `p_chamado` | nº de mensagens marcadas |
+| `ca_push_chave` | — | chave pública VAPID (texto) ou null se o servidor ainda não tem push |
+| `ca_push_inscrever` | `p_endpoint, p_p256dh, p_auth, p_aparelho?` | `{ok}` · grava a inscrição deste aparelho (Web Push) |
+| `ca_push_remover` | `p_endpoint` | nº removido (só a própria inscrição) |
 | `ca_desistir` | `p_chamado, p_motivo` | chamado |
 | `ca_avaliar` | `p_chamado, p_nota smallint (1 a 10), p_comentario` | chamado |
 

@@ -24,3 +24,14 @@ create table if not exists storage.buckets(id text primary key, name text, publi
 create table if not exists storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid);
 alter table storage.objects enable row level security;
 create or replace function storage.foldername(name text) returns text[] language sql immutable as $$ select string_to_array(name, '/') $$;
+-- pg_net (migração 13): fila de chamadas HTTP, igual ao formato real (body em bytea). Só local.
+do $$ begin
+  if not exists (select 1 from pg_namespace where nspname = 'net') then
+    create schema net;
+    create table net.http_request_queue(id bigserial primary key, method text, url text, headers jsonb, body bytea, timeout_milliseconds int);
+    create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000)
+      returns bigint language sql as $f$
+      insert into net.http_request_queue(method, url, headers, body, timeout_milliseconds)
+      values ('POST', url, headers, convert_to(body::text, 'utf8'), timeout_milliseconds) returning id $f$;
+  end if;
+end $$;

@@ -340,3 +340,6 @@ body.ocupado{cursor:progress}
 .inst .simb{display:inline-block;font-weight:700;color:var(--azul2);padding:0 2px}
 @media (max-width:380px){.inst{flex-wrap:wrap}.inst-acoes{flex-direction:row;width:100%;justify-content:space-between}.inst-acoes .btn{flex:1}}
 .inst-txt strong.inline{display:inline;font-size:inherit;margin:0}
+/* Cartão "Ativar notificações" (mesmo formato do cartão Instalar) */
+.notif-ico{display:flex;align-items:center;justify-content:center;background:#003D7C;color:#fff}
+.notif-ico svg{width:26px;height:26px}
