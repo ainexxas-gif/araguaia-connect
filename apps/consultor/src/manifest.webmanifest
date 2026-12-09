@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "__APP_NOME__",
   "short_name": "__APP_CURTO__",
   "description": "Peça o que precisa às áreas da Araguaia e fale direto com quem resolve.",
@@ -6,6 +7,7 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "prefer_related_applications": false,
   "orientation": "portrait",
   "background_color": "#EEF2F7",
   "theme_color": "#003D7C",

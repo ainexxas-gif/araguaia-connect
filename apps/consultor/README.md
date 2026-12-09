@@ -18,6 +18,7 @@ src/icone.svg, src/png/        ícone "Conversa" e PNGs (32, 192, 512, 180 iOS, 
 src/icones/                    as 4 opções apresentadas (escolhida: B)
 montar.py                      monta public/ e previa/, valida e recusa chave secreta
 tests/teste_fluxo.js           teste de tela (Playwright) em 390 e 1280 px
+tests/teste_instalar.js        teste do cartão "Instalar" (Android com/sem aviso, WhatsApp, iPhone, computador, já instalado)
 ```
 
 ## Montar
@@ -47,4 +48,7 @@ node tests/teste_fluxo.js     # 172 checagens: fluxo completo, validações, lay
   Plano B: consulta leve a cada 15 s se o WebSocket cair.
 - Campo `arquivo` (foto da CNH, foto da ocorrência): ainda sem upload no app; a pergunta mostra "Pular".
 - "Descartar" no resumo chama `ca_desistir` (conta como desistência no fluxo, útil para medir abandono).
+- Instalar: no Android o Chrome avisa (`beforeinstallprompt`) e o cartão "Instalar" aparece no login e no topo da lista;
+  um toque põe o Connect na tela inicial. Navegador de dentro do WhatsApp/Teams: botão "Abrir no Chrome". Sem o aviso: dica do menu ⋮.
+  iPhone: só a dica do Compartilhar (a Apple não permite botão). Instalado ou no computador: nada aparece. "Agora não" esconde por 7 dias.
 - Sem notificação push nesta versão: o consultor vê as novidades ao abrir o app (lista com contador de não lidas).
